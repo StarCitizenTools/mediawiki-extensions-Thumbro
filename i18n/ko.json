@@ -13,6 +13,7 @@
 	"thumbro-invalid-sharpen": "선명한 양은 0보다 크고 5보다 작아야 합니다.",
 	"thumbro-thumb-error": "libvips가 매개변수가 주어진 섬네일을 만들 수 없었습니다.",
 	"thumbro-thumb-notscaled": "libvips가 섬네일 크기를 조정하지 않았습니다.",
+	"thumbro-thumb-current-is-thumbro": "이 파일의 현재 섬네일도 Thumbro에서 생성하므로 두 섬네일이 동일합니다. 미디어위키의 기본 섬네일과 비교하려면 <code>$wgThumbroEnabled = false</code> 로 Thumbro를 비활성화하세요. 이 문서는 Thumbro가 비활성화된 상태에서도 계속 작동합니다.",
 	"thumbro-form-legend": "매개변수",
 	"thumbro-form-width": "섬네일 너비:",
 	"thumbro-form-file": "이 위키에 있는 파일:",
