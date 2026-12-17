@@ -1,0 +1,31 @@
+{
+	"@metadata": {
+		"authors": [
+			"Tauqeerkhansurani"
+		]
+	},
+	"thumbrotest": "Thumbro ٹیسٹ ورقہ",
+	"thumbro-desc": "MediaWiki وچ تھمب نیلنگ بہتر تے وسیع کرو",
+	"thumbro-invalid-file": "درخواست کیتی فائل پروسیس کائنی تھی سڳی۔ چیک کرو جو ایہ ایں وکی تے موجود ہے۔",
+	"thumbro-invalid-width": "تھمب نیل چوڑائی صفر توں وݙی تے فائل چوڑائی توں وݙی کائنی ہووݨی چاہیدی۔",
+	"thumbro-invalid-sharpen": "تیز کرݨ دی مقدار صفر توں وݙا تے پنج توں نکی عدد ہووݨی چاہیدی۔",
+	"thumbro-thumb-error": "libvips ݙتے پیرامیٹرز نال تھمب نیل کائنی بݨا سڳیا۔",
+	"thumbro-thumb-notscaled": "libvips تھمب نیل سکیل کائنی کیتا۔",
+	"thumbro-thumb-current-is-thumbro": "ایں فائل دا موجودہ تھمب نیل وی Thumbro بݨیندا ہے، تاں ݙوہیں تھمب نیل ہک جیہے ہن۔ MediaWiki دے طے شدہ تھمب نیل نال موازنہ کرݨ کیتے، <code>$wgThumbroEnabled = false</code> نال Thumbro بند کرو۔ ایہ ورقہ Thumbro بند ہووݨ ویلے وی کم کریندا رہندے۔",
+	"thumbro-form-legend": "پیرامیٹر",
+	"thumbro-form-width": "تھمب نیل چوڑائی:",
+	"thumbro-form-file": "ایں وکی تے فائل:",
+	"thumbro-form-sharpen-radius": "تیز کرݨ دی مقدار:",
+	"thumbro-form-bilinear": "بائی لینیئر سکیلنگ",
+	"thumbro-form-submit": "تھمب نیل بݨاؤ",
+	"thumbro-thumbs-legend": "بݨائے تھمب نیل",
+	"thumbro-thumbs-help": "تھمب نیلاں دا موازنہ کرݨ کیتے اپݨا ماؤس تھمب نیل اُتے چا ون٘ڄو۔",
+	"thumbro-original-image": "اصل",
+	"thumbro-normal-image": "موجودہ",
+	"thumbro-thumbro-image": "Thumbro",
+	"thumbro-show-both": "ݙوہیں تھمب نیل ݙکھاؤ",
+	"thumbro-show-default": "صرف طے شدہ تھمب نیل ݙکھاؤ",
+	"thumbro-show-vips": "صرف libvips تھمب نیل ݙکھاؤ",
+	"action-thumbro-test": "libvips سکیلنگ ٹیسٹ انٹرفیس [[Special:ThumbroTest]] ورتو",
+	"right-thumbro-test": "libvips سکیلنگ ٹیسٹ انٹرفیس [[Special:ThumbroTest]] ورتو"
+}
