@@ -4,7 +4,7 @@ declare( strict_types=1 );
 namespace MediaWiki\Extension\Thumbro\Parsoid;
 
 use MediaWiki\Extension\Thumbro\Linker\CrawlerAnchor;
-use MediaWiki\Title\Title;
+use MediaWiki\Extension\Thumbro\MediaHandlers;
 use RepoGroup;
 use Wikimedia\Parsoid\DOM\Document;
 use Wikimedia\Parsoid\DOM\DocumentFragment;
@@ -57,6 +57,15 @@ class CrawlerAnchorProcessor extends DOMProcessor {
 
 			// Idempotency: never add a second anchor to the same container.
 			if ( DOMCompat::querySelector( $container, 'a.' . CrawlerAnchor::CLASS_NAME ) ) {
+				continue;
+			}
+
+			// Media inside a link, e.g. [https://example.org [[File:Foo.png|link=]] text]: the
+			// anchor would be an <a> nested in that link, which is invalid HTML. Browsers close
+			// the outer link at the nested one, so the rest of the link text falls outside it.
+			// This is the Parsoid counterpart of the legacy-parser strip in
+			// MediaWikiHooks::onLinkerMakeExternalLink().
+			if ( DOMUtils::findAncestorOfName( $container, 'a' ) ) {
 				continue;
 			}
 
@@ -133,27 +142,30 @@ class CrawlerAnchorProcessor extends DOMProcessor {
 	}
 
 	/**
-	 * Resolve the img's `resource` attribute to the original file's URL. The file is
-	 * resolved properly rather than deriving a URL from the thumbnail path, which is
-	 * silently wrong for foreign repos and custom thumb scripts.
+	 * Resolve the img's `resource` attribute to the original file's URL, for files Thumbro
+	 * handles. Under the legacy parser the anchor comes from ThumbroThumbnailImage::toHtml(),
+	 * which only renders thumbnails of Thumbro-handled files; every other file (SVG, PDF...)
+	 * is left without one here too.
 	 *
 	 * @param string $resource
 	 * @return string|null
 	 */
 	private function resolveSourceUrl( string $resource ): ?string {
+		// Parsoid's spec form for `resource` during the parse is a relative title. Anything
+		// else is not something this pass should guess at.
 		if ( !str_starts_with( $resource, './' ) ) {
-			// Parsoid's spec form for `resource` is a relative title. Anything else is not
-			// something this pass should guess at.
 			return null;
 		}
-
-		$title = Title::newFromText( rawurldecode( substr( $resource, 2 ) ) );
-		if ( !$title || $title->getNamespace() !== NS_FILE ) {
+		$title = MediaResource::fileTitle( $resource );
+		if ( !$title ) {
 			return null;
 		}
 
 		$file = $this->repoGroup->findFile( $title );
-		return $file ? $file->getUrl() : null;
+		if ( !$file || !MediaHandlers::isThumbroHandler( $file->getHandler() ) ) {
+			return null;
+		}
+		return $file->getUrl();
 	}
 
 	/**
