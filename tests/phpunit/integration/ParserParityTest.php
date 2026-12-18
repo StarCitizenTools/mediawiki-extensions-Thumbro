@@ -1,0 +1,186 @@
+<?php
+declare( strict_types=1 );
+
+namespace MediaWiki\Extension\Thumbro\Tests\Integration;
+
+use MediaWiki\Content\WikitextContent;
+use MediaWiki\Context\RequestContext;
+use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroPNGHandler;
+use MediaWiki\Parser\ParserOptions;
+use MediaWiki\Tests\FileRepo\TestRepoTrait;
+use MediaWiki\Title\Title;
+use MediaWikiIntegrationTestCase;
+use Wikimedia\Parsoid\DOM\Element;
+use Wikimedia\Parsoid\Utils\DOMCompat;
+use Wikimedia\Parsoid\Utils\DOMUtils;
+
+/**
+ * Renders the same wikitext with the legacy parser and with Parsoid, each through the
+ * read-view output pipeline, and compares the image markup Thumbro owns: the <picture>
+ * wrapper and its <source> elements, the img's srcset, and the crawler anchor.
+ *
+ * Under the legacy parser this markup comes from ThumbroThumbnailImage::toHtml(); under
+ * Parsoid, which never calls toHtml(), from CrawlerAnchorProcessor and ParsoidPictureWrapper.
+ * Running both parsers end to end also covers what differs between MediaWiki versions, such
+ * as where in the output pipeline ParserOutputPostCacheTransform runs.
+ *
+ * Thumbnails are deferred to the 404 handler (transformVia404, i.e.
+ * $wgGenerateThumbnailOnParse = false), so no image library is needed.
+ *
+ * @covers \MediaWiki\Extension\Thumbro\Parsoid\ParsoidPictureWrapper
+ * @covers \MediaWiki\Extension\Thumbro\Parsoid\CrawlerAnchorProcessor
+ * @covers \MediaWiki\Extension\Thumbro\Hooks\MediaWikiHooks::onParserOutputPostCacheTransform
+ * @covers \MediaWiki\Extension\Thumbro\ThumbroThumbnailImage
+ * @group Thumbro
+ * @group Database
+ */
+class ParserParityTest extends MediaWikiIntegrationTestCase {
+	use TestRepoTrait;
+
+	private const WIKITEXT = <<<'WIKITEXT'
+sized [[File:Plain.png|50px]] end
+thumb [[File:Plain.png|thumb|50px|Thumb caption]]
+frameless [[File:Plain.png|frameless|upright=0.3]]
+native [[File:Plain.png]] end
+linkpage [[File:Plain.png|50px|link=Main Page]]
+linknone [[File:Plain.png|50px|link=]]
+linkext [[File:Plain.png|50px|link=https://example.org/target]]
+alt [[File:Plain.png|50px|alt=Alt text]]
+extlink [https://example.org/wrap [[File:Plain.png|40px|link=]] Wrapped text]
+template {{ThumbroParity|Plain.png|Template caption}}
+svg [[File:Vector.svg|50px]]
+
+<gallery>
+File:Plain.png|Gallery caption
+File:Vector.svg|Gallery SVG
+</gallery>
+WIKITEXT;
+
+	public function addDBDataOnce() {
+		// The upload needs a registered uploader: temporary accounts refuse an IP actor.
+		RequestContext::getMain()->setUser( $this->getTestUser()->getUser() );
+		$this->initTestRepoGroup();
+		$this->importFileToTestRepo( __DIR__ . '/../data/plain.png', 'Plain.png' );
+
+		$svg = $this->getNewTempFile();
+		file_put_contents( $svg, '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">'
+			. '<rect width="200" height="100" fill="#36c"/></svg>' );
+		$this->importFileToTestRepo( $svg, 'Vector.svg' );
+
+		$this->editPage( 'Template:ThumbroParity', '[[File:{{{1}}}|thumb|50px|{{{2}}}]]' );
+	}
+
+	public static function tearDownAfterClass(): void {
+		self::destroyTestRepo();
+		parent::tearDownAfterClass();
+	}
+
+	protected function setUp(): void {
+		parent::setUp();
+		$this->installTestRepoGroup( [
+			'transformVia404' => true,
+			// Path-style thumbnail URLs, MediaWiki's default ($wgThumbnailScriptPath = false).
+			// With thumb.php URLs the legacy parser renders thumbnails through core's
+			// ImageHandler::getScriptedTransform(), which returns a core ThumbnailImage, so
+			// legacy output has no <picture> or crawler anchor there to compare against.
+			'thumbScriptUrl' => false,
+		] );
+	}
+
+	private function render( bool $parsoid ): string {
+		$popts = ParserOptions::newFromAnon();
+		// Set it both ways: since MW 1.47 ($wgUseParsoidParser) Parsoid is the default, and
+		// setUseParsoid() only takes a value from 1.47.
+		$popts->setOption( 'useParsoid', $parsoid );
+		$output = $this->getServiceContainer()->getContentRenderer()->getParserOutput(
+			new WikitextContent( self::WIKITEXT ),
+			Title::makeTitle( NS_MAIN, 'Thumbro parser parity' ),
+			null,
+			$popts
+		);
+		return $output->runOutputPipeline( $popts, [] )->getContentHolderText();
+	}
+
+	/**
+	 * One entry per media element, in document order, reduced to the markup Thumbro owns.
+	 *
+	 * @return array[]
+	 */
+	private function thumbroMarkup( string $html ): array {
+		$body = DOMCompat::getBody( DOMUtils::parseHTML( '<body>' . $html . '</body>' ) );
+		$items = [];
+		foreach ( DOMCompat::querySelectorAll( $body, 'img.mw-file-element' ) as $img ) {
+			$parent = $img->parentNode;
+			$picture = $parent instanceof Element && strtolower( $parent->nodeName ) === 'picture' ? $parent : null;
+			$sources = [];
+			foreach ( $picture ? DOMCompat::querySelectorAll( $picture, 'source' ) : [] as $source ) {
+				$sources[] = [
+					'srcset' => DOMCompat::getAttribute( $source, 'srcset' ),
+					'type' => DOMCompat::getAttribute( $source, 'type' ),
+				];
+			}
+
+			$container = $img->parentNode;
+			while ( $container instanceof Element &&
+				DOMUtils::matchTypeOf( $container, '#^mw:File($|/)#D' ) === null
+			) {
+				$container = $container->parentNode;
+			}
+			$anchor = $container instanceof Element
+				? DOMCompat::querySelector( $container, 'a.mw-file-source' )
+				: null;
+
+			$items[] = [
+				'src' => DOMCompat::getAttribute( $img, 'src' ),
+				'img srcset' => DOMCompat::getAttribute( $img, 'srcset' ),
+				'width' => DOMCompat::getAttribute( $img, 'width' ),
+				'height' => DOMCompat::getAttribute( $img, 'height' ),
+				'alt' => DOMCompat::getAttribute( $img, 'alt' ),
+				'picture' => $picture !== null,
+				'sources' => $sources,
+				'crawler anchor' => $anchor ? DOMCompat::getAttribute( $anchor, 'href' ) : null,
+				'anchor nested in a link' => $anchor && DOMUtils::findAncestorOfName( $anchor, 'a' ) !== null,
+			];
+		}
+		return $items;
+	}
+
+	public function testParsoidMatchesLegacyImageMarkup(): void {
+		$this->assertInstanceOf(
+			ThumbroPNGHandler::class,
+			$this->getServiceContainer()->getRepoGroup()->findFile( 'Plain.png' )->getHandler(),
+			'precondition: Thumbro handles the PNG fixture'
+		);
+
+		$legacyHtml = $this->render( false );
+		$parsoidHtml = $this->render( true );
+		$this->assertStringNotContainsString( 'data-mw-parsoid-version', $legacyHtml, 'legacy parser output' );
+		$this->assertStringContainsString( 'data-mw-parsoid-version', $parsoidHtml, 'Parsoid output' );
+
+		$legacy = $this->thumbroMarkup( $legacyHtml );
+		$parsoid = $this->thumbroMarkup( $parsoidHtml );
+
+		// Guard against a vacuous pass: the legacy rendering must actually carry the markup.
+		$this->assertCount( 13, $legacy );
+		$this->assertCount( 11, array_filter( $legacy, static fn ( $i ) => $i['picture'] ) );
+		$this->assertNotEmpty( array_filter( $legacy, static fn ( $i ) => $i['sources'] ) );
+
+		$this->assertSame( $legacy, $parsoid );
+	}
+
+	/**
+	 * The two cases the comparison above would also catch, spelled out so a failure names the
+	 * behaviour: no anchor nested in an external link, and nothing added to non-Thumbro files.
+	 */
+	public function testParsoidLinkAndNonThumbroFileHandling(): void {
+		$items = $this->thumbroMarkup( $this->render( true ) );
+
+		foreach ( $items as $item ) {
+			$this->assertFalse( $item['anchor nested in a link'], 'no <a> nested in another link' );
+			if ( str_contains( (string)$item['src'], 'Vector.svg' ) ) {
+				$this->assertFalse( $item['picture'], 'SVG is not wrapped' );
+				$this->assertNull( $item['crawler anchor'], 'SVG gets no crawler anchor' );
+			}
+		}
+	}
+}

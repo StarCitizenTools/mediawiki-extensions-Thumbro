@@ -14,6 +14,7 @@ use MediaWiki\Extension\Thumbro\Image\ExifCommentWriter;
 use MediaWiki\Extension\Thumbro\Image\VipsHeaderAlphaDetector;
 use MediaWiki\Extension\Thumbro\Image\VipsHeaderOrientationDetector;
 use MediaWiki\Extension\Thumbro\Options\TransformOptionsResolver;
+use MediaWiki\Extension\Thumbro\Parsoid\ParsoidPictureWrapper;
 use MediaWiki\Extension\Thumbro\Shell\ShellCommandFactory;
 use MediaWiki\Extension\Thumbro\Version\GdVersionProvider;
 use MediaWiki\Extension\Thumbro\Version\ImageMagickVersionProvider;
@@ -88,6 +89,10 @@ return [
 
 	'Thumbro.OptionsResolver' => static function ( MediaWikiServices $services ): TransformOptionsResolver {
 		return new TransformOptionsResolver( $services->getConfigFactory()->makeConfig( 'thumbro' ) );
+	},
+
+	'Thumbro.ParsoidPictureWrapper' => static function ( MediaWikiServices $services ): ParsoidPictureWrapper {
+		return new ParsoidPictureWrapper( $services->getRepoGroup(), $services->getHookContainer() );
 	},
 
 	'Thumbro.VersionProviders' => static function ( MediaWikiServices $services ): array {

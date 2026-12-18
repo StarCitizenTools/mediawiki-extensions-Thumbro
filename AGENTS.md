@@ -100,6 +100,26 @@ pluggable **`Encoder`** writes the WebP. The `EncodePipeline` coordinator wires 
   frames); static or over-threshold → `vips-webp` (first frame). A missing gif2webp binary drops
   that entry, so the transparent case falls through to `vips-webp`.
 
+### Image HTML under both parsers
+
+Thumbro's image markup (the `<picture>` wrapper with its `<source>` elements, and the hidden
+crawler anchor) must come out the same under the legacy parser and Parsoid. The two parsers
+build media HTML differently, so each has its own path; the markup itself lives in shared
+helpers (`Linker/PictureSource`, `Linker/CrawlerAnchor`) so the paths cannot drift.
+
+- **Legacy parser:** `ThumbroThumbnailImage::toHtml()` renders everything.
+- **Parsoid** never calls `toHtml()`; it builds the media DOM itself from core's file info.
+  - The crawler anchor is added during the parse by `Parsoid/CrawlerAnchorProcessor` (a
+    `ParsoidModules` DOM processor), so it is in the canonical Parsoid HTML.
+  - The `<picture>` wrapper is added to read views by `Parsoid/ParsoidPictureWrapper`, from the
+    `ParserOutputPostCacheTransform` hook. It must not go into the canonical Parsoid HTML that
+    the parser cache stores and editors load: VisualEditor takes the media element's parent as
+    its link wrapper, so a `<picture>` there would make it read the image as unlinked.
+- Both Parsoid paths act only on files whose handler is one of Thumbro's
+  (`MediaHandlers::isThumbroHandler()`), as `toHtml()` only renders those.
+- `tests/phpunit/integration/ParserParityTest.php` renders the same wikitext with both parsers
+  and compares this markup; extend it when changing either path.
+
 ### Benchmarking handlers (required)
 
 Every handler must demonstrably improve on default MediaWiki on the axes Thumbro

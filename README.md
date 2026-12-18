@@ -17,6 +17,7 @@ Thumbor at home:
 - Extends thumbnail support to more formats, such as animated WebP
 - Adds a `<source>` element to images via the `ThumbroBeforeProduceHtml` hook
 - Adds a hidden anchor so web crawlers can reach the original-resolution image ([T54647](https://phabricator.wikimedia.org/T54647))
+- Works with both the legacy parser and [Parsoid](https://www.mediawiki.org/wiki/Parsoid) read views, with the same image markup
 
 ## Installation
 1. Install the image libraries Thumbro uses. [libvips](https://www.libvips.org/install.html) is required; [libwebp](https://developers.google.com/speed/webp/docs/gif2webp) is recommended for crisp, compact animated-GIF thumbnails. On Debian-based systems:

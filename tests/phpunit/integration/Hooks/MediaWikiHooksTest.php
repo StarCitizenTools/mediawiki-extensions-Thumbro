@@ -5,7 +5,9 @@ namespace MediaWiki\Extension\Thumbro\Tests\Integration\Hooks;
 
 use File;
 use MediaWiki\Extension\Thumbro\Hooks\MediaWikiHooks;
+use MediaWiki\Extension\Thumbro\Parsoid\ParsoidPictureWrapper;
 use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
+use MediaWiki\Parser\ParserOutput;
 use MediaWikiIntegrationTestCase;
 use TransformationalImageHandler;
 
@@ -53,7 +55,8 @@ class MediaWikiHooksTest extends MediaWikiIntegrationTestCase {
 			$services->getConfigFactory(),
 			$services->get( 'Thumbro.OptionsResolver' ),
 			$services->get( 'Thumbro.EncodePipeline' ),
-			$services->get( 'Thumbro.VersionProviders' )
+			$services->get( 'Thumbro.VersionProviders' ),
+			$services->get( 'Thumbro.ParsoidPictureWrapper' )
 		);
 	}
 
@@ -179,6 +182,84 @@ class MediaWikiHooksTest extends MediaWikiIntegrationTestCase {
 		$this->assertNotNull( $libwebp, 'Special:Version must report libwebp' );
 		$this->assertMatchesRegularExpression( '/\d+\.\d+\.\d+/', (string)$libvips );
 		$this->assertMatchesRegularExpression( '/\d+\.\d+\.\d+/', (string)$libwebp );
+	}
+
+	private function hooksWithWrapper( ParsoidPictureWrapper $wrapper ): MediaWikiHooks {
+		$services = $this->getServiceContainer();
+		return new MediaWikiHooks(
+			$services->getConfigFactory(),
+			$services->get( 'Thumbro.OptionsResolver' ),
+			$services->get( 'Thumbro.EncodePipeline' ),
+			$services->get( 'Thumbro.VersionProviders' ),
+			$wrapper
+		);
+	}
+
+	private function parserOutput( bool $parsoid ): ParserOutput {
+		$output = new ParserOutput();
+		if ( $parsoid ) {
+			// What ParsoidParser sets on every supported MediaWiki version.
+			$output->setExtensionData( 'core:parsoid-version', '0.0.0' );
+		}
+		return $output;
+	}
+
+	/**
+	 * Legacy output already carries the <picture> from ThumbroThumbnailImage::toHtml(); the
+	 * hook must hand it back byte for byte, without even parsing it.
+	 */
+	public function testPostCacheTransformLeavesLegacyOutputUntouched(): void {
+		$wrapper = $this->createMock( ParsoidPictureWrapper::class );
+		$wrapper->expects( $this->never() )->method( 'wrap' );
+		$text = '<p><img resource="./File:A.png" src="/a.webp" srcset="/b.webp 2x" class="mw-file-element"></p>';
+		$original = $text;
+		$options = [];
+
+		$this->hooksWithWrapper( $wrapper )->onParserOutputPostCacheTransform(
+			$this->parserOutput( false ), $text, $options
+		);
+
+		$this->assertSame( $original, $text );
+	}
+
+	public function testPostCacheTransformWrapsParsoidOutput(): void {
+		$wrapper = $this->createMock( ParsoidPictureWrapper::class );
+		$wrapper->expects( $this->once() )->method( 'wrap' )->with( '<p>in</p>' )->willReturn( '<p>out</p>' );
+		$text = '<p>in</p>';
+		$options = [];
+
+		$this->hooksWithWrapper( $wrapper )->onParserOutputPostCacheTransform(
+			$this->parserOutput( true ), $text, $options
+		);
+
+		$this->assertSame( '<p>out</p>', $text );
+	}
+
+	public function testPostCacheTransformKeepsTextWhenNothingWasWrapped(): void {
+		$wrapper = $this->createMock( ParsoidPictureWrapper::class );
+		$wrapper->method( 'wrap' )->willReturn( null );
+		$text = '<p>in</p>';
+		$options = [];
+
+		$this->hooksWithWrapper( $wrapper )->onParserOutputPostCacheTransform(
+			$this->parserOutput( true ), $text, $options
+		);
+
+		$this->assertSame( '<p>in</p>', $text );
+	}
+
+	public function testPostCacheTransformDoesNothingWhenThumbroDisabled(): void {
+		$this->overrideConfigValue( 'ThumbroEnabled', false );
+		$wrapper = $this->createMock( ParsoidPictureWrapper::class );
+		$wrapper->expects( $this->never() )->method( 'wrap' );
+		$text = '<p>in</p>';
+		$options = [];
+
+		$this->hooksWithWrapper( $wrapper )->onParserOutputPostCacheTransform(
+			$this->parserOutput( true ), $text, $options
+		);
+
+		$this->assertSame( '<p>in</p>', $text );
 	}
 
 	private function valueForKeyContaining( array $software, string $needle ): ?string {

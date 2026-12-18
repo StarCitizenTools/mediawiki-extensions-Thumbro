@@ -57,6 +57,7 @@
 		"BitmapHandlerTransform": "main",
 		"BitmapHandlerCheckImageArea": "main",
 		"LinkerMakeExternalLink": "main",
+		"ParserOutputPostCacheTransform": "main",
 		"SoftwareInfo": "main"
 	},
 	"HookHandlers": {
@@ -66,7 +67,8 @@
 				"ConfigFactory",
 				"Thumbro.OptionsResolver",
 				"Thumbro.EncodePipeline",
-				"Thumbro.VersionProviders"
+				"Thumbro.VersionProviders",
+				"Thumbro.ParsoidPictureWrapper"
 			]
 		}
 	},
