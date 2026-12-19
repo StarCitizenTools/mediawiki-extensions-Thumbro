@@ -119,6 +119,11 @@ helpers (`Linker/PictureSource`, `Linker/CrawlerAnchor`) so the paths cannot dri
   (`MediaHandlers::isThumbroHandler()`), as `toHtml()` only renders those.
 - `tests/phpunit/integration/ParserParityTest.php` renders the same wikitext with both parsers
   and compares this markup; extend it when changing either path.
+- `tests/phpunit/integration/Parser/crawlerAnchor.txt` is a parser test file for the crawler
+  anchor. `CrawlerAnchorParserTest` runs it with Thumbro's JPEG handler, including Parsoid's
+  round-trip modes, which fail if the anchor changes the wikitext Parsoid writes back on save.
+  Keep it out of `tests/parser/`: core's own parser test suites read every file there and
+  would run it with their mock media handlers.
 
 ### Benchmarking handlers (required)
 

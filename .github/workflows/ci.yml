@@ -33,6 +33,7 @@ jobs:
             php:
               - includes/**/*.php
               - tests/**/*.php
+              - tests/phpunit/**/*.txt
               - extension.json
               - composer.json
               - composer.lock

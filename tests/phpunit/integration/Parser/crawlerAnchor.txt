@@ -1,0 +1,127 @@
+# Thumbro's crawler anchor, under the legacy parser and Parsoid.
+#
+# Run by CrawlerAnchorParserTest.php, which gives JPEG files Thumbro's handler. Core's own
+# parser test suites would give them a mock handler, so this file is not in tests/parser.
+#
+# The legacy sections are the read-view HTML, with the <picture> wrapper. The Parsoid
+# sections are Parsoid's canonical HTML: it has the anchor but not the <picture> wrapper,
+# which only read views get. Parsoid's round-trip modes (wt2wt, html2wt, html2html, selser)
+# check that the anchor never changes the wikitext Parsoid serializes back to.
+
+!! options
+version=2
+parsoid-compatible=wt2html,wt2wt,html2wt,html2html,selser
+!! end
+
+!! article
+Template:Thumbro image
+!! text
+[[File:{{{1}}}|thumb|{{{2}}}]]
+!! endarticle
+
+!! test
+Inline image
+!! wikitext
+[[File:Foobar.jpg|100px]]
+!! html/php
+<p><span typeof="mw:File"><a href="/wiki/File:Foobar.jpg" class="mw-file-description"><picture><img src="http://example.com/images/thumb/3/3a/Foobar.jpg/100px-Foobar.jpg.webp" decoding="async" width="100" height="11" class="mw-file-element" /></picture></a><a href="http://example.com/images/3/3a/Foobar.jpg" class="mw-file-source" tabindex="-1" aria-hidden="true"><!-- Image link for Crawlers --></a></span>
+</p>
+!! html/parsoid
+<p><span typeof="mw:File" data-parsoid='{"optList":[{"ck":"width","ak":"100px"}]}'><a href="./File:Foobar.jpg" class="mw-file-description"><img resource="./File:Foobar.jpg" src="http://example.com/images/thumb/3/3a/Foobar.jpg/100px-Foobar.jpg.webp" decoding="async" data-file-width="1941" data-file-height="220" data-file-type="bitmap" height="11" width="100" class="mw-file-element" data-parsoid='{"a":{"resource":"./File:Foobar.jpg","height":"11","width":"100"},"sa":{"resource":"File:Foobar.jpg"}}'/></a><a href="http://example.com/images/3/3a/Foobar.jpg" class="mw-file-source" tabindex="-1" aria-hidden="true"><!-- Image link for Crawlers --></a></span></p>
+!! end
+
+!! test
+Thumbnail with a caption
+!! wikitext
+[[File:Foobar.jpg|thumb|Caption]]
+!! html/php
+<figure class="mw-default-size" typeof="mw:File/Thumb"><a href="/wiki/File:Foobar.jpg" class="mw-file-description"><picture><img src="http://example.com/images/thumb/3/3a/Foobar.jpg/180px-Foobar.jpg.webp" decoding="async" width="180" height="20" class="mw-file-element" /></picture></a><a href="http://example.com/images/3/3a/Foobar.jpg" class="mw-file-source" tabindex="-1" aria-hidden="true"><!-- Image link for Crawlers --></a><figcaption>Caption</figcaption></figure>
+!! html/parsoid
+<figure class="mw-default-size" typeof="mw:File/Thumb" data-parsoid='{"optList":[{"ck":"thumbnail","ak":"thumb"},{"ck":"caption","ak":"Caption"}]}'><a href="./File:Foobar.jpg" class="mw-file-description"><img resource="./File:Foobar.jpg" src="http://example.com/images/thumb/3/3a/Foobar.jpg/180px-Foobar.jpg.webp" decoding="async" data-file-width="1941" data-file-height="220" data-file-type="bitmap" height="20" width="180" class="mw-file-element" data-parsoid='{"a":{"resource":"./File:Foobar.jpg","height":"20","width":"180"},"sa":{"resource":"File:Foobar.jpg"}}'/></a><a href="http://example.com/images/3/3a/Foobar.jpg" class="mw-file-source" tabindex="-1" aria-hidden="true"><!-- Image link for Crawlers --></a><figcaption>Caption</figcaption></figure>
+!! end
+
+!! test
+Frameless image linking to a page
+!! wikitext
+[[File:Foobar.jpg|frameless|link=Main_Page]]
+!! html/php
+<p><span class="mw-default-size" typeof="mw:File/Frameless"><a href="/wiki/Main_Page" title="Main Page"><picture><img src="http://example.com/images/thumb/3/3a/Foobar.jpg/180px-Foobar.jpg.webp" decoding="async" width="180" height="20" class="mw-file-element" /></picture></a><a href="http://example.com/images/3/3a/Foobar.jpg" class="mw-file-source" tabindex="-1" aria-hidden="true"><!-- Image link for Crawlers --></a></span>
+</p>
+!! html/parsoid
+<p><span class="mw-default-size" typeof="mw:File/Frameless" data-parsoid='{"optList":[{"ck":"frameless","ak":"frameless"},{"ck":"link","ak":"link=Main_Page"}]}'><a href="./Main_Page" title="Main Page"><img resource="./File:Foobar.jpg" src="http://example.com/images/thumb/3/3a/Foobar.jpg/180px-Foobar.jpg.webp" decoding="async" data-file-width="1941" data-file-height="220" data-file-type="bitmap" height="20" width="180" class="mw-file-element" data-parsoid='{"a":{"resource":"./File:Foobar.jpg","height":"20","width":"180"},"sa":{"resource":"File:Foobar.jpg"}}'/></a><a href="http://example.com/images/3/3a/Foobar.jpg" class="mw-file-source" tabindex="-1" aria-hidden="true"><!-- Image link for Crawlers --></a></span></p>
+!! end
+
+!! test
+Image linking to an external URL
+!! wikitext
+[[File:Foobar.jpg|50px|link=http://example.com]]
+!! html/php
+<p><span typeof="mw:File"><a href="http://example.com" rel="nofollow"><picture><img src="http://example.com/images/thumb/3/3a/Foobar.jpg/50px-Foobar.jpg.webp" decoding="async" width="50" height="6" class="mw-file-element" /></picture></a><a href="http://example.com/images/3/3a/Foobar.jpg" class="mw-file-source" tabindex="-1" aria-hidden="true"><!-- Image link for Crawlers --></a></span>
+</p>
+!! html/parsoid
+<p><span typeof="mw:File" data-parsoid='{"optList":[{"ck":"width","ak":"50px"},{"ck":"link","ak":"link=http://example.com"}]}'><a href="http://example.com" rel="nofollow"><img resource="./File:Foobar.jpg" src="http://example.com/images/thumb/3/3a/Foobar.jpg/50px-Foobar.jpg.webp" decoding="async" data-file-width="1941" data-file-height="220" data-file-type="bitmap" height="6" width="50" class="mw-file-element" data-parsoid='{"a":{"resource":"./File:Foobar.jpg","height":"6","width":"50"},"sa":{"resource":"File:Foobar.jpg"}}'/></a><a href="http://example.com/images/3/3a/Foobar.jpg" class="mw-file-source" tabindex="-1" aria-hidden="true"><!-- Image link for Crawlers --></a></span></p>
+!! end
+
+!! test
+Unlinked image
+!! wikitext
+[[File:Foobar.jpg|50px|link=]]
+!! html/php
+<p><span typeof="mw:File"><span><picture><img src="http://example.com/images/thumb/3/3a/Foobar.jpg/50px-Foobar.jpg.webp" decoding="async" width="50" height="6" class="mw-file-element" /></picture></span><a href="http://example.com/images/3/3a/Foobar.jpg" class="mw-file-source" tabindex="-1" aria-hidden="true"><!-- Image link for Crawlers --></a></span>
+</p>
+!! html/parsoid
+<p><span typeof="mw:File" data-parsoid='{"optList":[{"ck":"width","ak":"50px"},{"ck":"link","ak":"link="}]}'><span><img resource="./File:Foobar.jpg" src="http://example.com/images/thumb/3/3a/Foobar.jpg/50px-Foobar.jpg.webp" decoding="async" data-file-width="1941" data-file-height="220" data-file-type="bitmap" height="6" width="50" class="mw-file-element" data-parsoid='{"a":{"resource":"./File:Foobar.jpg","height":"6","width":"50"},"sa":{"resource":"File:Foobar.jpg"}}'/></span><a href="http://example.com/images/3/3a/Foobar.jpg" class="mw-file-source" tabindex="-1" aria-hidden="true"><!-- Image link for Crawlers --></a></span></p>
+!! end
+
+!! test
+Image from a template
+!! wikitext
+{{Thumbro image|Foobar.jpg|Caption}}
+!! html/php
+<figure class="mw-default-size" typeof="mw:File/Thumb"><a href="/wiki/File:Foobar.jpg" class="mw-file-description"><picture><img src="http://example.com/images/thumb/3/3a/Foobar.jpg/180px-Foobar.jpg.webp" decoding="async" width="180" height="20" class="mw-file-element" /></picture></a><a href="http://example.com/images/3/3a/Foobar.jpg" class="mw-file-source" tabindex="-1" aria-hidden="true"><!-- Image link for Crawlers --></a><figcaption>Caption</figcaption></figure>
+!! html/parsoid
+<figure class="mw-default-size" typeof="mw:Transclusion mw:File/Thumb" about="#mwt1" data-parsoid='{"optList":[{"ck":"thumbnail","ak":"thumb"},{"ck":"caption","ak":"Caption"}],"pi":[[{"k":"1"},{"k":"2"}]]}' data-mw='{"parts":[{"template":{"target":{"wt":"Thumbro image","href":"./Template:Thumbro_image"},"params":{"1":{"wt":"Foobar.jpg"},"2":{"wt":"Caption"}},"i":0}}]}'><a href="./File:Foobar.jpg" class="mw-file-description"><img resource="./File:Foobar.jpg" src="http://example.com/images/thumb/3/3a/Foobar.jpg/180px-Foobar.jpg.webp" decoding="async" data-file-width="1941" data-file-height="220" data-file-type="bitmap" height="20" width="180" class="mw-file-element"/></a><a href="http://example.com/images/3/3a/Foobar.jpg" class="mw-file-source" tabindex="-1" aria-hidden="true"><!-- Image link for Crawlers --></a><figcaption>Caption</figcaption></figure>
+!! end
+
+!! test
+Gallery
+!! wikitext
+<gallery>
+File:Foobar.jpg|Caption
+</gallery>
+!! html/php
+<ul class="gallery mw-gallery-traditional">
+		<li class="gallerybox" style="width: 155px">
+			<div class="thumb" style="width: 150px; height: 150px;"><span typeof="mw:File"><a href="/wiki/File:Foobar.jpg" class="mw-file-description" title="Caption"><picture><img alt="Caption" src="http://example.com/images/thumb/3/3a/Foobar.jpg/120px-Foobar.jpg.webp" decoding="async" width="120" height="14" class="mw-file-element" /></picture></a><a href="http://example.com/images/3/3a/Foobar.jpg" class="mw-file-source" tabindex="-1" aria-hidden="true"><!-- Image link for Crawlers --></a></span></div>
+			<div class="gallerytext">Caption</div>
+		</li>
+</ul>
+!! html/parsoid
+<ul class="gallery mw-gallery-traditional" typeof="mw:Extension/gallery" about="#mwt1" data-mw='{"name":"gallery","attrs":{},"body":{}}'>
+<li class="gallerybox" style="width: 155px;"><div class="thumb" style="width: 150px; height: 150px;"><span typeof="mw:File" data-parsoid='{"optList":[{"ck":"caption","ak":"Caption"},{"ck":"width","ak":"120x120px"}]}'><a href="./File:Foobar.jpg" class="mw-file-description" title="Caption"><img alt="Caption" resource="./File:Foobar.jpg" src="http://example.com/images/thumb/3/3a/Foobar.jpg/120px-Foobar.jpg.webp" decoding="async" data-file-width="1941" data-file-height="220" data-file-type="bitmap" height="14" width="120" class="mw-file-element" data-parsoid='{"a":{"resource":"./File:Foobar.jpg","height":"14","width":"120"},"sa":{"resource":"File:Foobar.jpg"}}'/></a><a href="http://example.com/images/3/3a/Foobar.jpg" class="mw-file-source" tabindex="-1" aria-hidden="true"><!-- Image link for Crawlers --></a></span></div><div class="gallerytext">Caption</div></li>
+</ul>
+!! end
+
+# The anchor would be a link inside a link, so neither parser adds one.
+!! test
+Unlinked image inside an external link
+!! wikitext
+[http://example.com [[File:Foobar.jpg|50px|link=]] text]
+!! html/php
+<p><a rel="nofollow" class="external text" href="http://example.com"><span typeof="mw:File"><span><picture><img src="http://example.com/images/thumb/3/3a/Foobar.jpg/50px-Foobar.jpg.webp" decoding="async" width="50" height="6" class="mw-file-element" /></picture></span></span> text</a>
+</p>
+!! html/parsoid
+<p><a rel="mw:ExtLink nofollow" href="http://example.com" class="external text"><span typeof="mw:File" data-parsoid='{"optList":[{"ck":"width","ak":"50px"},{"ck":"link","ak":"link="}]}'><span><img resource="./File:Foobar.jpg" src="http://example.com/images/thumb/3/3a/Foobar.jpg/50px-Foobar.jpg.webp" decoding="async" data-file-width="1941" data-file-height="220" data-file-type="bitmap" height="6" width="50" class="mw-file-element" data-parsoid='{"a":{"resource":"./File:Foobar.jpg","height":"6","width":"50"},"sa":{"resource":"File:Foobar.jpg"}}'/></span></span> text</a></p>
+!! end
+
+# Only files with a Thumbro handler get an anchor; SVG keeps the core handler.
+!! test
+SVG image
+!! wikitext
+[[File:Foobar.svg|100px]]
+!! html/php
+<p><span typeof="mw:File"><a href="/wiki/File:Foobar.svg" class="mw-file-description"><img src="http://example.com/images/thumb/f/ff/Foobar.svg/100px-Foobar.svg.png" decoding="async" width="100" height="75" class="mw-file-element" /></a></span>
+</p>
+!! html/parsoid
+<p><span typeof="mw:File" data-parsoid='{"optList":[{"ck":"width","ak":"100px"}]}'><a href="./File:Foobar.svg" class="mw-file-description"><img resource="./File:Foobar.svg" src="http://example.com/images/thumb/f/ff/Foobar.svg/100px-Foobar.svg.png" decoding="async" data-file-width="240" data-file-height="180" data-file-type="drawing" height="75" width="100" class="mw-file-element" data-parsoid='{"a":{"resource":"./File:Foobar.svg","height":"75","width":"100"},"sa":{"resource":"File:Foobar.svg"}}'/></a></span></p>
+!! end
