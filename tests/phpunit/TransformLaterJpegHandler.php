@@ -1,7 +1,7 @@
 <?php
 declare( strict_types=1 );
 
-namespace MediaWiki\Extension\Thumbro\Tests\Integration\Parser;
+namespace MediaWiki\Extension\Thumbro\Tests;
 
 use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroJpegHandler;
 

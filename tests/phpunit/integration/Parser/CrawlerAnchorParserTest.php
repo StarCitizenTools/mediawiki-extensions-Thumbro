@@ -4,6 +4,7 @@ declare( strict_types=1 );
 namespace MediaWiki\Extension\Thumbro\Tests\Integration\Parser;
 
 use Generator;
+use MediaWiki\Extension\Thumbro\Tests\TransformLaterJpegHandler;
 use MediaWikiCoversValidator;
 use MediaWikiIntegrationTestCase;
 use ParserTestRunner;
