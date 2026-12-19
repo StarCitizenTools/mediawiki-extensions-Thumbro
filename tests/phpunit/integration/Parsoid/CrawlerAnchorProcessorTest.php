@@ -4,9 +4,12 @@ declare( strict_types=1 );
 namespace MediaWiki\Extension\Thumbro\Tests\Integration\Parsoid;
 
 use File;
+use MediaHandler;
+use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroPNGHandler;
 use MediaWiki\Extension\Thumbro\Parsoid\CrawlerAnchorProcessor;
 use MediaWikiIntegrationTestCase;
 use RepoGroup;
+use SvgHandler;
 use Wikimedia\Parsoid\Ext\ParsoidExtensionAPI;
 use Wikimedia\Parsoid\Utils\DOMCompat;
 use Wikimedia\Parsoid\Utils\DOMUtils;
@@ -67,13 +70,23 @@ class CrawlerAnchorProcessorTest extends MediaWikiIntegrationTestCase {
 		. '<img resource="./File:PdImg.png" src="/w/images/thumb/a/a9/PdImg.png/300px-PdImg.png.webp"'
 		. ' class="mw-file-element"/></a></figure>';
 
-	private function processor( ?string $url = self::SOURCE_URL ): CrawlerAnchorProcessor {
+	// [https://example.org [[File:PdImg.png|link=]] text]: the media sits inside the external
+	// link. Captured from a live wiki.
+	private const IN_EXTLINK = '<p><a rel="mw:ExtLink nofollow" href="https://example.org/wrap"'
+		. ' class="external text"><span typeof="mw:File"><span>'
+		. '<img resource="./File:PdImg.png" src="/w/images/thumb/a/a9/PdImg.png/50px-PdImg.png.webp"'
+		. ' class="mw-file-element"/></span></span> Wrapped text</a></p>';
+
+	private function processor(
+		?string $url = self::SOURCE_URL, ?MediaHandler $handler = null
+	): CrawlerAnchorProcessor {
 		$repoGroup = $this->createMock( RepoGroup::class );
 		if ( $url === null ) {
 			$repoGroup->method( 'findFile' )->willReturn( false );
 		} else {
 			$file = $this->createMock( File::class );
 			$file->method( 'getUrl' )->willReturn( $url );
+			$file->method( 'getHandler' )->willReturn( $handler ?? $this->createMock( ThumbroPNGHandler::class ) );
 			$repoGroup->method( 'findFile' )->willReturn( $file );
 		}
 		return new CrawlerAnchorProcessor( $repoGroup );
@@ -83,10 +96,12 @@ class CrawlerAnchorProcessorTest extends MediaWikiIntegrationTestCase {
 	 * Runs the processor over a fragment the way Parsoid's extpp pass would, and returns
 	 * the resulting body HTML.
 	 */
-	private function process( string $body, ?string $url = self::SOURCE_URL ): string {
+	private function process(
+		string $body, ?string $url = self::SOURCE_URL, ?MediaHandler $handler = null
+	): string {
 		$doc = DOMUtils::parseHTML( '<body>' . $body . '</body>' );
 		$root = DOMCompat::getBody( $doc );
-		$this->processor( $url )->wtPostprocess(
+		$this->processor( $url, $handler )->wtPostprocess(
 			$this->createMock( ParsoidExtensionAPI::class ),
 			$root,
 			[]
@@ -209,6 +224,28 @@ class CrawlerAnchorProcessorTest extends MediaWikiIntegrationTestCase {
 		$body = str_replace( ' resource="./File:PdImg.png"', '', self::THUMB );
 
 		$this->assertSame( 0, $this->anchorCount( $this->process( $body ) ) );
+	}
+
+	/**
+	 * An anchor inside the external link would be a nested <a>, which browsers resolve by
+	 * closing the outer link early, pushing " Wrapped text" out of it. The legacy parser strips
+	 * the anchor there (onLinkerMakeExternalLink); this must not add it.
+	 */
+	public function testSkipsMediaInsideALink(): void {
+		$out = $this->process( self::IN_EXTLINK );
+
+		$this->assertSame( 0, $this->anchorCount( $out ) );
+		$this->assertStringContainsString( '</span></span> Wrapped text</a>', $out );
+	}
+
+	/**
+	 * Under the legacy parser the anchor comes from ThumbroThumbnailImage::toHtml(), which only
+	 * renders Thumbro-handled files; an SVG (or PDF, TIFF...) has none, so none is added here.
+	 */
+	public function testSkipsFilesOfOtherHandlers(): void {
+		$out = $this->process( self::THUMB, self::SOURCE_URL, $this->createMock( SvgHandler::class ) );
+
+		$this->assertSame( 0, $this->anchorCount( $out ) );
 	}
 
 	public function testCaptionIsPreserved(): void {

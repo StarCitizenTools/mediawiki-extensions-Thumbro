@@ -6,6 +6,7 @@ namespace MediaWiki\Extension\Thumbro;
 use InvalidArgumentException;
 use MediaWiki\Extension\Thumbro\Hooks\HookRunner as ThumbroHookRunner;
 use MediaWiki\Extension\Thumbro\Linker\CrawlerAnchor;
+use MediaWiki\Extension\Thumbro\Linker\PictureSource;
 use MediaWiki\HookContainer\HookRunner;
 use MediaWiki\Html\Html;
 use MediaWiki\MainConfigNames;
@@ -134,47 +135,20 @@ class ThumbroThumbnailImage extends ThumbnailImage {
 		( new HookRunner( $hookContainer ) )
 			->onThumbnailBeforeProduceHTML( $this, $attribs, $linkAttribs );
 
-		$sources = [];
-		if ( isset( $attribs[ 'srcset' ] ) ) {
-			// Move srcset from img to source element
-			$sources[] = [ 'srcset' => $this->url . ', ' . $attribs['srcset'] ];
-			unset( $attribs['srcset'] );
-		}
+		// Move srcset from img to source element
+		$sources = PictureSource::initialSources( $this->url, $attribs['srcset'] ?? null );
+		unset( $attribs['srcset'] );
 		( new ThumbroHookRunner( $hookContainer ) )->onThumbroBeforeProduceHtml( $this, $sources );
 
 		$p = Html::openElement( 'picture' );
 
 		foreach ( $sources as $source ) {
-			// <source> should always have a valid srcset when inside <picture>
-			if ( !$source['srcset'] ) {
-				continue;
+			$sourceAttribs = PictureSource::attributes(
+				$source, $attribs['width'] ?? null, $attribs['height'] ?? null
+			);
+			if ( $sourceAttribs !== null ) {
+				$p .= Html::element( 'source', $sourceAttribs );
 			}
-
-			$sourceAttribs = [
-				'srcset' => $source['srcset'],
-			];
-
-			if ( !empty( $source['type'] ) ) {
-				$sourceAttribs['type'] = $source['type'];
-			}
-			if ( !empty( $source['sizes'] ) ) {
-				$sourceAttribs['sizes'] = $source['sizes'];
-			}
-			if ( !empty( $source['media'] ) ) {
-				$sourceAttribs['media'] = $source['media'];
-			}
-			if ( !empty( $source['width'] ) && !empty( $attribs['width'] ) && $source['width'] !== $attribs['width'] ) {
-				$sourceAttribs['width'] = $source['width'];
-			}
-			if (
-				!empty( $source['height'] ) &&
-				!empty( $attribs['height'] ) &&
-				$source['height'] !== $attribs['height']
-			) {
-				$sourceAttribs['height'] = $source['height'];
-			}
-
-			$p .= Html::element( 'source', $sourceAttribs );
 		}
 
 		// Original image
@@ -184,8 +158,8 @@ class ThumbroThumbnailImage extends ThumbnailImage {
 
 		// Hidden crawler-discoverable link to the original-resolution file (T54647); the <img>
 		// only ever carries a thumbnail, so this is the sole place the source URL appears.
-		// Parsoid never calls toHtml(), so its output gets the same anchor added
-		// post-parse by ParsoidCrawlerAnchorInjector.
+		// Parsoid never calls toHtml(), so its output gets the same anchor from
+		// CrawlerAnchorProcessor, and the <picture> above from ParsoidPictureWrapper.
 		$sourceLink = CrawlerAnchor::build( $this->file->getUrl() );
 
 		return $this->linkWrap( $linkAttribs, $p ) . $sourceLink;

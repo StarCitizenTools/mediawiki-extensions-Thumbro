@@ -12,12 +12,17 @@ use MediaWiki\Extension\Thumbro\Backend\EncodePipeline;
 use MediaWiki\Extension\Thumbro\Linker\CrawlerAnchorStripper;
 use MediaWiki\Extension\Thumbro\MediaHandlers;
 use MediaWiki\Extension\Thumbro\Options\TransformOptionsResolver;
+use MediaWiki\Extension\Thumbro\Parsoid\ParsoidPictureWrapper;
 use MediaWiki\Extension\Thumbro\Version\SoftwareVersionProvider;
 use MediaWiki\Hook\BitmapHandlerCheckImageAreaHook;
 use MediaWiki\Hook\BitmapHandlerTransformHook;
 use MediaWiki\Hook\LinkerMakeExternalLinkHook;
+// Moved to MediaWiki\Parser\Hook in MW 1.46, which keeps this name as an alias; this is the
+// one name that resolves on every supported version.
+use MediaWiki\Hook\ParserOutputPostCacheTransformHook;
 use MediaWiki\Hook\SoftwareInfoHook;
 use MediaWiki\MainConfigNames;
+use MediaWiki\Parser\ParserOutput;
 use MediaWiki\Shell\Shell;
 use TransformationalImageHandler;
 
@@ -25,6 +30,7 @@ class MediaWikiHooks implements
 	BitmapHandlerTransformHook,
 	BitmapHandlerCheckImageAreaHook,
 	LinkerMakeExternalLinkHook,
+	ParserOutputPostCacheTransformHook,
 	SoftwareInfoHook
 {
 	private readonly Config $config;
@@ -34,12 +40,14 @@ class MediaWikiHooks implements
 	 * @param TransformOptionsResolver $optionsResolver
 	 * @param EncodePipeline $encodePipeline
 	 * @param SoftwareVersionProvider[] $versionProviders
+	 * @param ParsoidPictureWrapper $pictureWrapper
 	 */
 	public function __construct(
 		ConfigFactory $configFactory,
 		private readonly TransformOptionsResolver $optionsResolver,
 		private readonly EncodePipeline $encodePipeline,
 		private readonly array $versionProviders,
+		private readonly ParsoidPictureWrapper $pictureWrapper,
 	) {
 		$this->config = $configFactory->makeConfig( 'thumbro' );
 	}
@@ -130,6 +138,36 @@ class MediaWikiHooks implements
 			$text = CrawlerAnchorStripper::strip( $text );
 		}
 		return true;
+	}
+
+	/**
+	 * Add Thumbro's <picture> wrapper to media in Parsoid read views.
+	 *
+	 * Under the legacy parser ThumbroThumbnailImage::toHtml() renders the wrapper; Parsoid never
+	 * calls toHtml(), so its output gets the same structure here. This hook runs in the output
+	 * pipeline that shapes read views and action=parse output, but not the canonical Parsoid
+	 * HTML that the parser cache stores and editors load, which must keep the media structure
+	 * the Parsoid spec defines (see ParsoidPictureWrapper).
+	 *
+	 * @param ParserOutput $parserOutput
+	 * @param string &$text Body HTML being transformed
+	 * @param array &$options
+	 * @return void
+	 */
+	public function onParserOutputPostCacheTransform( $parserOutput, &$text, &$options ): void {
+		if ( $this->config->get( 'ThumbroEnabled' ) !== true ) {
+			return;
+		}
+		// Legacy output already has the wrapper, from toHtml(). ParsoidParser sets this on every
+		// supported MediaWiki version, and core's own output stages use it to tell the two apart.
+		if ( $parserOutput->getExtensionData( 'core:parsoid-version' ) === null ) {
+			return;
+		}
+
+		$wrapped = $this->pictureWrapper->wrap( $text );
+		if ( $wrapped !== null ) {
+			$text = $wrapped;
+		}
 	}
 
 	/**

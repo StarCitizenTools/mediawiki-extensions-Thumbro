@@ -17,7 +17,7 @@ use MediaWiki\Html\Html;
  * attribute. The markup itself lives here so those paths cannot drift.
  *
  * @see \MediaWiki\Extension\Thumbro\ThumbroThumbnailImage::toHtml()
- * @see \MediaWiki\Extension\Thumbro\Linker\ParsoidCrawlerAnchorInjector
+ * @see \MediaWiki\Extension\Thumbro\Parsoid\CrawlerAnchorProcessor
  */
 class CrawlerAnchor {
 
