@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.1](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/compare/v2.2.0...v2.2.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* match legacy image markup in Parsoid read views ([#129](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/issues/129)) ([f4650ee](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/commit/f4650eea96ac8fb36c63a83700f7ecf8ad973cf1))
+
 ## [2.2.0](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/compare/v2.1.2...v2.2.0) (2026-11-19)
 
 
