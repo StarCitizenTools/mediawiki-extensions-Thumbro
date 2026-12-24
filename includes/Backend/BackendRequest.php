@@ -3,6 +3,7 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Backend;
 
+use MediaWiki\Extension\Thumbro\Backend\Encoder\OutputFormat;
 use MediaWiki\Extension\Thumbro\Options\TransformOptions;
 use MediaWiki\FileRepo\File\File;
 use MediaWiki\Media\TransformationalImageHandler;
@@ -54,6 +55,15 @@ readonly class BackendRequest {
 
 	public function dstPath(): string {
 		return $this->params['dstPath'];
+	}
+
+	/**
+	 * The format to encode, read from the destination's extension: core named the thumbnail from
+	 * the handler's getThumbType(), so this is the format its URL promises. WebP when a handler that
+	 * is not Thumbro's named it for a format Thumbro does not write (e.g. core's TIFF handler, for JPEG).
+	 */
+	public function outputFormat(): OutputFormat {
+		return OutputFormat::fromPath( $this->dstPath() ) ?? OutputFormat::Webp;
 	}
 
 	public function dstUrl(): string {

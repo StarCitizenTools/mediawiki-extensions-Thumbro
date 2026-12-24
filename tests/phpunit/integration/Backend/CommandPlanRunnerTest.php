@@ -51,7 +51,7 @@ class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
 	}
 
 	private function plan( string $command = '/bin/x' ): CommandPlan {
-		return CommandPlan::of( new ShellCommand( $command, [], CommandPlan::SOURCE, CommandPlan::OUTPUT ) );
+		return CommandPlan::of( new ShellCommand( $command, [], CommandPlan::SOURCE, 'thumbnail.webp' ) );
 	}
 
 	/** A shell whose commands all end with $result, without running anything. */
@@ -66,7 +66,7 @@ class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
 	private function result( int $exitCode, string $output = '', bool $thumbnail = false ): BoxedResult {
 		$result = ( new BoxedResult() )->exitCode( $exitCode )->stdout( $output );
 		if ( $thumbnail ) {
-			$result->addOutputFile( CommandPlan::OUTPUT, new OutputFileToFile( '/out.webp' ) );
+			$result->addOutputFile( 'thumbnail.webp', new OutputFileToFile( '/out.webp' ) );
 		}
 		return $result;
 	}
@@ -144,7 +144,7 @@ class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
 		$src = $this->getNewTempFile();
 		$dst = $this->getNewTempFile();
 		file_put_contents( $src, 'pixels' );
-		$last = new ShellCommand( $copy, [], 'middle', CommandPlan::OUTPUT );
+		$last = new ShellCommand( $copy, [], 'middle', 'thumbnail.webp' );
 		$runner = $this->getServiceContainer()->get( 'Thumbro.CommandPlanRunner' );
 
 		$mto = null;
@@ -166,6 +166,25 @@ class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
 			$this->request( $handler, false, '', $src, $dst ),
 			$mto
 		);
+	}
+
+	/** Runs for real: a thumbnail in another format is collected under that format's name. */
+	public function testOutputIsNamedAfterTheDestinationFormat(): void {
+		$src = $this->getNewTempFile();
+		$dst = $this->getNewTempDirectory() . '/out.avif';
+		file_put_contents( $src, 'pixels' );
+
+		$mto = null;
+		$this->getServiceContainer()->get( 'Thumbro.CommandPlanRunner' )->run(
+			CommandPlan::of( new ShellCommand(
+				$this->stubTool( 'cat "$1" > "$3"' ), [], CommandPlan::SOURCE, 'thumbnail.avif'
+			) ),
+			$this->request( $this->createMock( TransformationalImageHandler::class ), false, '', $src, $dst ),
+			$mto
+		);
+
+		$this->assertInstanceOf( ThumbroThumbnailImage::class, $mto );
+		$this->assertStringEqualsFile( $dst, 'pixels' );
 	}
 
 	public function testSuccessBuildsThumbnailAndReturnsFalse(): void {
@@ -230,7 +249,7 @@ class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
 		$runner = $this->getServiceContainer()->get( 'Thumbro.CommandPlanRunner' );
 		$plan = CommandPlan::of(
 			new ShellCommand( $this->stubTool( $resizeScript ), [], CommandPlan::SOURCE, 'resized.gif' ),
-			new ShellCommand( $this->stubTool( $encodeScript ), [], 'resized.gif', CommandPlan::OUTPUT )
+			new ShellCommand( $this->stubTool( $encodeScript ), [], 'resized.gif', 'thumbnail.webp' )
 		);
 
 		$errors = [];

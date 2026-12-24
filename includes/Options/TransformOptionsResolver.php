@@ -11,10 +11,9 @@ use MediaWiki\Media\TransformationalImageHandler;
  * Resolves whether Thumbro should transform a file and, if so, with which options.
  *
  * The config is keyed by INPUT MIME type: each block declares its own `enabled`/`minArea`/
- * `maxArea` gate, a `resize` stage, and an ordered `encode` list. The output is always WebP (a
- * property of the encoders), so — unlike the former resolver — this no longer matches on the
- * output MIME or carries any per-library special-case: it just reads the input-MIME block and
- * hands the encode list on verbatim for the pipeline to route.
+ * `maxArea` gate, a `resize` stage, and an ordered `encode` list. The output
+ * format is not its concern ({@see OutputFormatResolver}): it just reads the input-MIME block and
+ * hands the encode list on verbatim for the pipeline to filter by format and route.
  */
 class TransformOptionsResolver {
 

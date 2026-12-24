@@ -8,11 +8,16 @@ use MediaWiki\Extension\Thumbro\Backend\EncodePipeline;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\CwebpEncoder;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\EncoderRouter;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\Gif2webpEncoder;
+use MediaWiki\Extension\Thumbro\Backend\Encoder\VipsAvifEncoder;
+use MediaWiki\Extension\Thumbro\Backend\Encoder\VipsAvifSupport;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\VipsWebpEncoder;
 use MediaWiki\Extension\Thumbro\Backend\Resize\VipsResizer;
 use MediaWiki\Extension\Thumbro\Image\ExifCommentWriter;
 use MediaWiki\Extension\Thumbro\Image\VipsHeaderAlphaDetector;
 use MediaWiki\Extension\Thumbro\Image\VipsHeaderOrientationDetector;
+use MediaWiki\Extension\Thumbro\Linker\AlternateSources;
+use MediaWiki\Extension\Thumbro\Options\AlternateFormats;
+use MediaWiki\Extension\Thumbro\Options\OutputFormatResolver;
 use MediaWiki\Extension\Thumbro\Options\TransformOptionsResolver;
 use MediaWiki\Extension\Thumbro\Parsoid\ParsoidPictureWrapper;
 use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
@@ -71,15 +76,21 @@ return [
 
 	/**
 	 * The available encoders, keyed by the name used in a MIME's `encode` list. Each carries its
-	 * own binary: vips-webp uses libvips; gif2webp and cwebp are the two libwebp tools.
+	 * own binary: vips-webp and vips-avif use libvips; gif2webp and cwebp are the two libwebp tools.
 	 */
 	'Thumbro.Encoders' => static function ( MediaWikiServices $services ): array {
 		$libraries = $services->getConfigFactory()->makeConfig( 'thumbro' )->get( 'ThumbroLibraries' );
 		$shell = $services->get( 'Thumbro.BoxedShell' );
+		$vipsthumbnail = $libraries['libvips']['vipsthumbnail'] ?? '';
 		return [
-			'vips-webp' => new VipsWebpEncoder( $libraries['libvips']['vipsthumbnail'] ?? '' ),
+			'vips-webp' => new VipsWebpEncoder( $vipsthumbnail ),
 			'gif2webp' => new Gif2webpEncoder( $libraries['libwebp']['gif2webp'] ?? '', $shell ),
 			'cwebp' => new CwebpEncoder( $libraries['libwebp']['cwebp'] ?? '', $shell ),
+			'vips-avif' => new VipsAvifEncoder( $vipsthumbnail, new VipsAvifSupport(
+				$vipsthumbnail,
+				$shell,
+				$services->getObjectCacheFactory()->getInstance( CACHE_ANYTHING )
+			) ),
 		];
 	},
 
@@ -108,8 +119,33 @@ return [
 		return new TransformOptionsResolver( $services->getConfigFactory()->makeConfig( 'thumbro' ) );
 	},
 
+	'Thumbro.OutputFormatResolver' => static function ( MediaWikiServices $services ): OutputFormatResolver {
+		return new OutputFormatResolver(
+			$services->getConfigFactory()->makeConfig( 'thumbro' ),
+			$services->get( 'Thumbro.Encoders' ),
+			LoggerFactory::getInstance( 'Thumbro' )
+		);
+	},
+
+	'Thumbro.AlternateFormats' => static function ( MediaWikiServices $services ): AlternateFormats {
+		return new AlternateFormats(
+			$services->get( 'Thumbro.OutputFormatResolver' ),
+			$services->get( 'Thumbro.OptionsResolver' ),
+			$services->get( 'Thumbro.Encoders' ),
+			(int)$services->getConfigFactory()->makeConfig( 'thumbro' )->get( 'ThumbroMaxAnimatedArea' )
+		);
+	},
+
+	'Thumbro.AlternateSources' => static function ( MediaWikiServices $services ): AlternateSources {
+		return new AlternateSources( $services->get( 'Thumbro.AlternateFormats' ) );
+	},
+
 	'Thumbro.ParsoidPictureWrapper' => static function ( MediaWikiServices $services ): ParsoidPictureWrapper {
-		return new ParsoidPictureWrapper( $services->getRepoGroup(), $services->getHookContainer() );
+		return new ParsoidPictureWrapper(
+			$services->getRepoGroup(),
+			$services->getHookContainer(),
+			$services->get( 'Thumbro.AlternateSources' )
+		);
 	},
 
 	'Thumbro.VersionProviders' => static function ( MediaWikiServices $services ): array {

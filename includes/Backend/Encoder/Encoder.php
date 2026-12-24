@@ -6,8 +6,9 @@ namespace MediaWiki\Extension\Thumbro\Backend\Encoder;
 use MediaWiki\Extension\Thumbro\Shell\ShellCommand;
 
 /**
- * A WebP encoder. Each encoder owns its own option formatting and declares its capabilities so
- * routing and the resize/encode wiring are explicit, not hidden in the coordinator.
+ * A thumbnail encoder. Each encoder writes one {@see OutputFormat}, owns its own option formatting
+ * and declares its capabilities so routing and the resize/encode wiring are explicit, not hidden
+ * in the coordinator.
  *
  * `requiresResizedInput()` is the explicit fused-vs-two-step flag: vips-webp resizes and encodes
  * in one command (false); external tools (gif2webp, cwebp) consume a vips-produced
@@ -15,6 +16,9 @@ use MediaWiki\Extension\Thumbro\Shell\ShellCommand;
  */
 interface Encoder {
 	public function name(): string;
+
+	/** The format this encoder writes; the pipeline only routes to encoders of the wanted format. */
+	public function outputFormat(): OutputFormat;
 
 	/** Whether this encoder's binary is usable (drops it from routing when its tool is absent). */
 	public function isAvailable(): bool;

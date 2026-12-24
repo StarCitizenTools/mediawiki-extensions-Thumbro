@@ -84,9 +84,14 @@ class ParsoidPictureWrapperTest extends MediaWikiIntegrationTestCase {
 	}
 
 	private function wrapper( ?File $file ): ParsoidPictureWrapper {
+		return $this->wrapperFor( $this->repoGroup( $file ) );
+	}
+
+	private function wrapperFor( RepoGroup $repoGroup ): ParsoidPictureWrapper {
 		return new ParsoidPictureWrapper(
-			$this->repoGroup( $file ),
-			$this->getServiceContainer()->getHookContainer()
+			$repoGroup,
+			$this->getServiceContainer()->getHookContainer(),
+			$this->getServiceContainer()->get( 'Thumbro.AlternateSources' )
 		);
 	}
 
@@ -219,7 +224,7 @@ class ParsoidPictureWrapperTest extends MediaWikiIntegrationTestCase {
 		$repoGroup = $this->createMock( RepoGroup::class );
 		$repoGroup->expects( $this->never() )->method( 'findFile' );
 		$repoGroup->expects( $this->never() )->method( 'findFiles' );
-		$wrapper = new ParsoidPictureWrapper( $repoGroup, $this->getServiceContainer()->getHookContainer() );
+		$wrapper = $this->wrapperFor( $repoGroup );
 
 		$this->assertNull( $wrapper->wrap( '<p>No media here.</p>' ) );
 	}
@@ -231,7 +236,7 @@ class ParsoidPictureWrapperTest extends MediaWikiIntegrationTestCase {
 		$repoGroup->expects( $this->once() )->method( 'findFiles' )
 			->with( [ 'PdImg.png', 'Other.png' ] )
 			->willReturn( [ 'PdImg.png' => $file, 'Other.png' => $file ] );
-		$wrapper = new ParsoidPictureWrapper( $repoGroup, $this->getServiceContainer()->getHookContainer() );
+		$wrapper = $this->wrapperFor( $repoGroup );
 
 		$other = str_replace( 'File:PdImg.png', 'File:Other.png', self::LINK_NONE );
 		$out = (string)$wrapper->wrap( self::THUMB . self::LINK_PAGE . $other );

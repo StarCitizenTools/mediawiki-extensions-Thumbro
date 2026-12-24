@@ -25,8 +25,9 @@ interface ThumbroBeforeProduceHtmlHook {
 	 *
 	 * @param ThumbroThumbnailImage $thumbnail
 	 * @param array &$sources List of sources, each an array with a 'srcset' key and optionally
-	 *   'type', 'sizes', 'media', 'width' and 'height'. Starts with one source holding the img's
-	 *   srcset, if it has one.
+	 *   'type', 'sizes', 'media', 'width' and 'height'. Starts with one source per
+	 *   format preferred over the img's ($wgThumbroFormats), each with its 'type', followed by one
+	 *   holding the img's srcset, if it has one.
 	 * @return bool|void True or no return value to continue or false to abort
 	 */
 	public function onThumbroBeforeProduceHtml( ThumbroThumbnailImage $thumbnail, array &$sources );

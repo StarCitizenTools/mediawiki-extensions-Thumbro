@@ -68,18 +68,19 @@ Integration tests (those needing MediaWiki services, e.g. media-handler tests th
 
 - When adding or removing files under `modules/`, update the corresponding `scripts` or `styles` list in `extension.json`
 - Config variables are declared under `config` in `extension.json` (prefixed `wgThumbro`); the `thumbro` config registry resolves them
+- Document config for users in the README's table; details go in `docs/configuration.md` or `docs/avif.md`
 - Hook handlers are wired through `HookHandlers` → `Hooks`; new hook subscriptions go through the `main` handler unless there's a reason to split
 
 ### Media handlers
 
 A transform is a **resize → encode** pipeline (`includes/Backend/`): libvips resizes; a
-pluggable **`Encoder`** writes the WebP. The `EncodePipeline` coordinator wires the two stages;
+pluggable **`Encoder`** writes the thumbnail. The `EncodePipeline` coordinator wires the two stages;
 `CommandPlanRunner` executes the planned commands, together, as one boxed command.
 
 - **Running tools:** every external tool runs through `Shell/BoxedShell` (a Shellbox
   `BoxedCommand` with Thumbro's sandbox flags), never `Shell::command()`. It may run on another
   server (`$wgShellboxUrls['thumbro']`), so commands only see their declared input files, refer
-  to them by boxed name (`CommandPlan::SOURCE`/`OUTPUT`), and binaries are checked with
+  to them by boxed name (`CommandPlan::SOURCE`/`outputFor()`), and binaries are checked with
   `BoxedShell::canRun()`, not `is_executable()`.
 
 - **Encoders** live under `includes/Backend/Encoder/` and implement `Encoder`, declaring their
@@ -88,6 +89,17 @@ pluggable **`Encoder`** writes the WebP. The `EncodePipeline` coordinator wires 
   `webpsave`; *fused* — resizes and encodes in one command) and `gif2webp` (libwebp;
   *encode-only* — consumes a vips-resized intermediate via the `VipsResizer` seam). A new encoder
   (e.g. cwebp) implements `Encoder` and is registered by name in `ServiceWiring`.
+- **Output format** (rationale: `docs/encoding/README.md`). `wgThumbroFormats` maps an input MIME
+  type (or `default`) to an ordered list of formats, most preferred first; the last is the fallback,
+  which the plain thumbnail URL has. `OutputFormatResolver` reads it, and the handlers'
+  `getThumbType()` names thumbnails from it. The coordinator takes the wanted format from the
+  destination's extension (WebP if Thumbro does not write that one) and only uses encoders whose
+  `outputFormat` matches. Mistakes in this config are logged, never thrown, since thumbnails are named
+  while pages render. `vips-avif` is only available when `VipsAvifSupport` finds libvips can write it.
+- **Preferred formats** (those before the fallback) are offered as extra `<source>` elements.
+  `AlternateFormats` decides which ones a file gets, and `normaliseParams()` refuses any other. Browsers
+  do not fall back when a `<source>` fails to load, so only offer what can be made. Their names carry
+  the format (`avif-250px-Foo.jpg.avif`); see `ThumbroHandlerTrait`.
 - **Config is self-describing.** Each `wgThumbroOptions["<mime>"]` block declares `enabled`, a
   `resize` stage (`options` = vips load/resize opts), and an ordered `encode` list. Each entry
   names an `encoder`, its own `options` bag, and an optional `when` capability guard
@@ -111,7 +123,7 @@ pluggable **`Encoder`** writes the WebP. The `EncodePipeline` coordinator wires 
 Thumbro's image markup (the `<picture>` wrapper with its `<source>` elements, and the hidden
 crawler anchor) must come out the same under the legacy parser and Parsoid. The two parsers
 build media HTML differently, so each has its own path; the markup itself lives in shared
-helpers (`Linker/PictureSource`, `Linker/CrawlerAnchor`) so the paths cannot drift.
+helpers (`Linker/PictureSource`, `Linker/AlternateSources`, `Linker/CrawlerAnchor`) so the paths cannot drift.
 
 - **Legacy parser:** `ThumbroThumbnailImage::toHtml()` renders everything.
 - **Parsoid** never calls `toHtml()`; it builds the media DOM itself from core's file info.

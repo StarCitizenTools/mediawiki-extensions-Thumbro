@@ -28,3 +28,24 @@ Numbers come from `tests/bench/benchmark.php` against the corpus; the live profi
 Baseline = which MediaWiki default scaler the gate compares against. `image/webp` input has no
 MediaWiki baseline, so it is documented but not dominance-tested; `image/gif` has no GD path
 (ImageMagick only).
+
+## Output formats: WebP by default, AVIF as an opt-in
+
+Thumbnails are WebP unless a wiki asks for AVIF with `$wgThumbroFormats`. JPEG, PNG and static WebP
+sources have an AVIF profile; see the *AVIF* section of their files.
+
+AVIF is usually smaller than our WebP at similar quality, but it is not the default because:
+
+- It takes noticeably more CPU time to encode, and the gap grows with thumbnail size.
+- libvips needs a separately packaged AV1 encoder to write it, which many servers lack.
+- Older browsers, and some services that read thumbnails, cannot show it. That is also why AVIF is
+  normally offered next to WebP, which stays the format of the plain thumbnail URL.
+
+Passing the gate against ImageMagick is not enough to justify that cost. A source type only gets an AVIF
+profile if it also makes the thumbnails smaller overall than our WebP, with quality within the gate's
+noise tolerance. Exceptions are recorded in the source type's file. Judge the encoding cost by CPU time: the AV1 encoder uses several threads, so wall time
+understates it.
+
+Animations have no AVIF profile, as libvips cannot write animated AVIF.
+
+Revisit the default if AVIF encoding becomes cheap and the encoder commonly available.

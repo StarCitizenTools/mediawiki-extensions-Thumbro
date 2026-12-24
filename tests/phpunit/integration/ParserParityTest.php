@@ -6,6 +6,7 @@ namespace MediaWiki\Extension\Thumbro\Tests\Integration;
 use MediaWiki\Content\WikitextContent;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroPNGHandler;
+use MediaWiki\Extension\Thumbro\Tests\AvifSupportTestTrait;
 use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Tests\FileRepo\TestRepoTrait;
 use MediaWiki\Title\Title;
@@ -35,6 +36,7 @@ use Wikimedia\Parsoid\Utils\DOMUtils;
  * @group Database
  */
 class ParserParityTest extends MediaWikiIntegrationTestCase {
+	use AvifSupportTestTrait;
 	use TestRepoTrait;
 
 	private const string WIKITEXT = <<<'WIKITEXT'
@@ -62,6 +64,8 @@ WIKITEXT;
 		$this->initTestRepoGroup();
 		$this->importFileToTestRepo( __DIR__ . '/../data/plain.png', 'Plain.png' );
 
+		$this->importFileToTestRepo( __DIR__ . '/../../bench/corpus/portrait.jpg', 'Photo.jpg' );
+
 		$svg = $this->getNewTempFile();
 		file_put_contents( $svg, '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">'
 			. '<rect width="200" height="100" fill="#36c"/></svg>' );
@@ -77,7 +81,13 @@ WIKITEXT;
 
 	protected function setUp(): void {
 		parent::setUp();
+		$this->installRepo();
+	}
+
+	private function installRepo(): void {
 		$this->installTestRepoGroup( [
+			// The name real local repos have; preferred formats are only offered for local files.
+			'name' => 'local',
 			'transformVia404' => true,
 			// Path-style thumbnail URLs, MediaWiki's default ($wgThumbnailScriptPath = false).
 			// With thumb.php URLs the legacy parser renders thumbnails through core's
@@ -87,12 +97,12 @@ WIKITEXT;
 		] );
 	}
 
-	private function render( bool $parsoid ): string {
+	private function render( bool $parsoid, string $wikitext = self::WIKITEXT ): string {
 		$popts = ParserOptions::newFromAnon();
 		// Set it both ways: the default follows $wgUseParsoidParser.
 		$popts->setUseParsoid( $parsoid );
 		$output = $this->getServiceContainer()->getContentRenderer()->getParserOutput(
-			new WikitextContent( self::WIKITEXT ),
+			new WikitextContent( $wikitext ),
 			Title::makeTitle( NS_MAIN, 'Thumbro parser parity' ),
 			null,
 			$popts
@@ -164,6 +174,30 @@ WIKITEXT;
 		$this->assertCount( 11, array_filter( $legacy, static fn ( $i ) => $i['picture'] ) );
 		$this->assertNotEmpty( array_filter( $legacy, static fn ( $i ) => $i['sources'] ) );
 
+		$this->assertSame( $legacy, $parsoid );
+	}
+
+	public function testParsoidMatchesLegacyWithAPreferredFormat(): void {
+		$this->enableAvif();
+		$this->installRepo();
+		$wikitext = <<<'WIKITEXT'
+sized [[File:Photo.jpg|50px]] end
+thumb [[File:Photo.jpg|thumb|Thumb caption]]
+height [[File:Photo.jpg|x70px]] end
+native [[File:Photo.jpg]] end
+png [[File:Plain.png|50px]]
+
+<gallery>
+File:Photo.jpg|Gallery caption
+</gallery>
+WIKITEXT;
+		$legacy = $this->thumbroMarkup( $this->render( false, $wikitext ) );
+		$parsoid = $this->thumbroMarkup( $this->render( true, $wikitext ) );
+
+		$this->assertCount( 6, $legacy );
+		$this->assertCount( 5, array_filter(
+			$legacy, static fn ( $i ) => ( $i['sources'][0]['type'] ?? null ) === 'image/avif'
+		), 'every image but the native-size one offers AVIF' );
 		$this->assertSame( $legacy, $parsoid );
 	}
 

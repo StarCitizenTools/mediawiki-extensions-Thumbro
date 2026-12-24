@@ -3,8 +3,12 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\MediaHandlers;
 
+use MediaWiki\Extension\Thumbro\Backend\Encoder\OutputFormat;
+use MediaWiki\Extension\Thumbro\Options\AlternateFormats;
+use MediaWiki\Extension\Thumbro\Options\OutputFormatResolver;
 use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
 use MediaWiki\Media\TransformParameterError;
+use MediaWiki\MediaWikiServices;
 
 /**
  * @require-extends \MediaWiki\Media\TransformationalImageHandler
@@ -36,10 +40,75 @@ trait ThumbroHandlerTrait {
 	}
 
 	/**
+	 * The format named in the transform params, for a thumbnail in a format other than the
+	 * fallback; null for a plain one.
+	 */
+	private static function alternateFormat( array $params ): ?OutputFormat {
+		return OutputFormat::tryFrom( (string)( $params[AlternateFormats::PARAM] ?? '' ) );
+	}
+
+	/**
+	 * Name a thumbnail in an alternate format "avif-250px-Foo.jpg.avif". Core checks a thumbnail's
+	 * extension against getThumbType() for the params in its name, so the format must be there.
+	 *
+	 * @inheritDoc
+	 */
+	public function makeParamString( $params ) {
+		// @phan-suppress-next-line PhanTraitParentReference parent provided by @require-extends
+		$paramString = parent::makeParamString( $params );
+		$format = self::alternateFormat( $params );
+		return $paramString && $format ? "{$format->value}-$paramString" : $paramString;
+	}
+
+	/**
+	 * @inheritDoc
+	 */
+	public function parseParamString( $str ) {
+		[ $prefix, $rest ] = array_pad( explode( '-', $str, 2 ), 2, '' );
+		$format = OutputFormat::tryFrom( $prefix );
+		// @phan-suppress-next-line PhanTraitParentReference parent provided by @require-extends
+		$params = parent::parseParamString( $format ? $rest : $str );
+		return $params && $format ? $params + [ AlternateFormats::PARAM => $format->value ] : $params;
+	}
+
+	/**
+	 * Refuse a format this file is not offered in, since a thumbnail URL can ask for any.
+	 *
+	 * @inheritDoc
+	 */
+	public function normaliseParams( $image, &$params ) {
+		if ( isset( $params[AlternateFormats::PARAM] ) ) {
+			/** @var AlternateFormats $alternates */
+			$alternates = MediaWikiServices::getInstance()->getService( 'Thumbro.AlternateFormats' );
+			if ( !in_array( self::alternateFormat( $params ), $alternates->forFile( $image ), true ) ) {
+				return false;
+			}
+		}
+		// @phan-suppress-next-line PhanTraitParentReference parent provided by @require-extends
+		return parent::normaliseParams( $image, $params );
+	}
+
+	/**
+	 * Core names a bucket ($wgThumbnailBuckets) without the format, so it must be made in the
+	 * fallback format too.
+	 *
+	 * @inheritDoc
+	 */
+	public function sanitizeParamsForBucketing( $params ) {
+		// @phan-suppress-next-line PhanTraitParentReference parent provided by @require-extends
+		$params = parent::sanitizeParamsForBucketing( $params );
+		unset( $params[AlternateFormats::PARAM] );
+		return $params;
+	}
+
+	/**
 	 * @inheritDoc
 	 */
 	public function getThumbType( $ext, $mime, $params = null ) {
-		return [ 'webp', 'image/webp' ];
+		/** @var OutputFormatResolver $resolver */
+		$resolver = MediaWikiServices::getInstance()->getService( 'Thumbro.OutputFormatResolver' );
+		$format = self::alternateFormat( $params ?? [] ) ?? $resolver->fallbackFormat( $mime );
+		return [ $format->value, $format->mimeType() ];
 	}
 
 	/**
@@ -57,7 +126,6 @@ trait ThumbroHandlerTrait {
 			return parent::doTransform( $image, $dstPath, $dstUrl, $params, $flags );
 		}
 
-		// @phan-suppress-next-line PhanUndeclaredMethod normaliseParams provided by @require-extends parent
 		if ( !$this->normaliseParams( $image, $params ) ) {
 			return new TransformParameterError( $params );
 		}

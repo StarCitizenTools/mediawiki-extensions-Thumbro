@@ -97,6 +97,13 @@
 		"ThumbroEnabled": {
 			"value": true
 		},
+		"ThumbroFormats": {
+			"value": {
+				"default": [
+					"webp"
+				]
+			}
+		},
 		"ThumbroLibraries": {
 			"value": {
 				"libvips": {
@@ -168,6 +175,14 @@
 								"smart_subsample": "false",
 								"effort": "6"
 							}
+						},
+						{
+							"encoder": "vips-avif",
+							"options": {
+								"strip": "true",
+								"Q": "60",
+								"effort": "4"
+							}
 						}
 					]
 				},
@@ -183,6 +198,15 @@
 								"near_lossless": "true",
 								"Q": "60",
 								"strip": "true"
+							}
+						},
+						{
+							"encoder": "vips-avif",
+							"options": {
+								"strip": "true",
+								"Q": "92",
+								"effort": "4",
+								"subsample_mode": "off"
 							}
 						}
 					]
@@ -217,6 +241,17 @@
 								"strip": "true",
 								"Q": "90",
 								"smart_subsample": "true"
+							}
+						},
+						{
+							"encoder": "vips-avif",
+							"when": {
+								"animated": false
+							},
+							"options": {
+								"strip": "true",
+								"Q": "60",
+								"effort": "4"
 							}
 						}
 					]

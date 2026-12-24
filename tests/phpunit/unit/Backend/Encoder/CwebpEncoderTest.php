@@ -5,6 +5,7 @@ namespace MediaWiki\Extension\Thumbro\Tests\Unit\Backend\Encoder;
 
 use MediaWiki\Extension\Thumbro\Backend\Encoder\CwebpEncoder;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\EncodeInput;
+use MediaWiki\Extension\Thumbro\Backend\Encoder\OutputFormat;
 use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
 use MediaWikiUnitTestCase;
 
@@ -22,6 +23,7 @@ class CwebpEncoderTest extends MediaWikiUnitTestCase {
 	public function testCapabilities(): void {
 		$enc = new CwebpEncoder( '/usr/bin/cwebp', $this->shell() );
 		$this->assertSame( 'cwebp', $enc->name() );
+		$this->assertSame( OutputFormat::Webp, $enc->outputFormat() );
 		$this->assertTrue( $enc->requiresResizedInput() );
 		$this->assertSame( 'png', $enc->intermediateFormat() );
 		$this->assertFalse( $enc->supportsAnimation() );

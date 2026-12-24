@@ -17,7 +17,7 @@ namespace MediaWiki\Extension\Thumbro\Linker;
 class PictureSource {
 
 	/**
-	 * The sources a thumbnail starts with, before the ThumbroBeforeProduceHtml hook runs: one
+	 * The source for the thumbnail's own format, which follows any {@see AlternateSources}: one
 	 * <source> carrying the img's srcset, with the img's own URL as its 1x candidate.
 	 *
 	 * @param string $url The img's src
@@ -66,5 +66,25 @@ class PictureSource {
 		}
 
 		return $attribs;
+	}
+
+	/**
+	 * The density => URL map a srcset describes, in the form of
+	 * MediaTransformOutput::$responsiveUrls. A thumbnail URL may contain commas (they are legal
+	 * in file names), so candidates are split on the comma after a density descriptor.
+	 *
+	 * @param string|null $srcset
+	 * @return array<string,string>
+	 */
+	public static function responsiveUrls( ?string $srcset ): array {
+		$urls = [];
+		if ( $srcset !== null && preg_match_all(
+			'/(\S+)\s+(\d+(?:\.\d+)?)x\s*(?:,|$)/', $srcset, $matches, PREG_SET_ORDER
+		) ) {
+			foreach ( $matches as [ , $url, $density ] ) {
+				$urls[$density] = $url;
+			}
+		}
+		return $urls;
 	}
 }

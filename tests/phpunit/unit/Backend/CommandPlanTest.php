@@ -4,6 +4,7 @@ declare( strict_types=1 );
 namespace MediaWiki\Extension\Thumbro\Tests\Unit\Backend;
 
 use MediaWiki\Extension\Thumbro\Backend\CommandPlan;
+use MediaWiki\Extension\Thumbro\Backend\Encoder\OutputFormat;
 use MediaWiki\Extension\Thumbro\Shell\ShellCommand;
 use MediaWikiUnitTestCase;
 
@@ -16,6 +17,11 @@ class CommandPlanTest extends MediaWikiUnitTestCase {
 		$plan = CommandPlan::empty();
 		$this->assertTrue( $plan->isEmpty() );
 		$this->assertSame( [], $plan->getCommands() );
+	}
+
+	public function testOutputHasTheExtensionOfItsFormat(): void {
+		$this->assertSame( 'thumbnail.webp', CommandPlan::outputFor( OutputFormat::Webp ) );
+		$this->assertSame( 'thumbnail.avif', CommandPlan::outputFor( OutputFormat::Avif ) );
 	}
 
 	public function testOfKeepsCommandsInOrder(): void {

@@ -7,9 +7,14 @@ use InvalidArgumentException;
 
 /** Immutable per-file routing inputs: the facts the encode-list `when` guards match against. */
 readonly class FileTraits {
+	/**
+	 * @param bool $animated
+	 * @param bool|null $hasAlpha Null when unknown, which satisfies no `alpha` guard.
+	 * @param bool $underThreshold
+	 */
 	public function __construct(
 		public bool $animated,
-		public bool $hasAlpha,
+		public ?bool $hasAlpha,
 		public bool $underThreshold,
 	) {
 	}

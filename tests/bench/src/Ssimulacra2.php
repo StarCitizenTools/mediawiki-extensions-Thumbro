@@ -116,6 +116,16 @@ class Ssimulacra2 {
 		// the sub-rectangle size and mismatch the full-canvas reference, crashing the metric.
 		if ( $frameCount <= 1 ) {
 			$dst = $destDir . '/cand_000.png';
+			if ( strtolower( pathinfo( $candidate, PATHINFO_EXTENSION ) ) === 'avif' ) {
+				// libvips wrote it, so it can read it; ImageMagick may be built without AV1 support.
+				$proc = Subprocess::run(
+					[ ToolLocator::require( 'vips', 'libvips-tools' ), 'copy', $candidate, $dst ]
+				);
+				if ( !$proc->ok() ) {
+					throw new RuntimeException( "vips failed decoding $candidate: " . $proc->stderr );
+				}
+				return [ $dst ];
+			}
 			Subprocess::run( [ $convert, $candidate . '[0]', '-coalesce', '+repage', $dst ] );
 			return [ $dst ];
 		}

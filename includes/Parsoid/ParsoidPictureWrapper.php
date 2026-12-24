@@ -4,6 +4,7 @@ declare( strict_types=1 );
 namespace MediaWiki\Extension\Thumbro\Parsoid;
 
 use MediaWiki\Extension\Thumbro\Hooks\HookRunner as ThumbroHookRunner;
+use MediaWiki\Extension\Thumbro\Linker\AlternateSources;
 use MediaWiki\Extension\Thumbro\Linker\PictureSource;
 use MediaWiki\Extension\Thumbro\MediaHandlers;
 use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
@@ -35,6 +36,7 @@ class ParsoidPictureWrapper {
 	public function __construct(
 		private readonly RepoGroup $repoGroup,
 		private readonly HookContainer $hookContainer,
+		private readonly AlternateSources $alternateSources,
 	) {
 	}
 
@@ -125,15 +127,16 @@ class ParsoidPictureWrapper {
 
 		// ThumbroBeforeProduceHtml takes the thumbnail being rendered. Parsoid has already
 		// rendered it, so rebuild an equivalent from the <img> rather than transforming the file
-		// again, which would cost a file-storage round trip per image on every view. Like a
-		// thumbnail deferred to the 404 handler under the legacy parser, it has no storage path.
+		// again, which would cost a file-storage round trip per image. (Preferred formats do cost
+		// that, unless there is a 404 handler.) Like a thumbnail deferred to the 404 handler under
+		// the legacy parser, it has no storage path.
 		$thumbnail = new ThumbroThumbnailImage( $file, $src, false, [
 			'width' => $width ?? 0,
 			'height' => $height ?? 0,
 		] );
-		$thumbnail->responsiveUrls = self::responsiveUrls( $srcset );
+		$thumbnail->responsiveUrls = PictureSource::responsiveUrls( $srcset );
 
-		$sources = PictureSource::initialSources( $src, $srcset );
+		$sources = $this->alternateSources->sourcesFor( $thumbnail, $srcset );
 		( new ThumbroHookRunner( $this->hookContainer ) )->onThumbroBeforeProduceHtml( $thumbnail, $sources );
 
 		$picture = $doc->createElement( 'picture' );
@@ -165,25 +168,5 @@ class ParsoidPictureWrapper {
 	private static function intAttribute( Element $element, string $name ): ?int {
 		$value = DOMCompat::getAttribute( $element, $name );
 		return $value !== null && ctype_digit( $value ) ? (int)$value : null;
-	}
-
-	/**
-	 * The density => URL map a srcset describes, in the form of
-	 * MediaTransformOutput::$responsiveUrls. A thumbnail URL may contain commas (they are legal
-	 * in file names), so candidates are split on the comma after a density descriptor.
-	 *
-	 * @param string|null $srcset
-	 * @return array<string,string>
-	 */
-	private static function responsiveUrls( ?string $srcset ): array {
-		$urls = [];
-		if ( $srcset !== null && preg_match_all(
-			'/(\S+)\s+(\d+(?:\.\d+)?)x\s*(?:,|$)/', $srcset, $matches, PREG_SET_ORDER
-		) ) {
-			foreach ( $matches as [ , $url, $density ] ) {
-				$urls[$density] = $url;
-			}
-		}
-		return $urls;
 	}
 }

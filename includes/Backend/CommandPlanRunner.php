@@ -60,13 +60,14 @@ class CommandPlanRunner {
 
 	/** @return string|null What went wrong, or null if the thumbnail was written. */
 	private function execute( CommandPlan $plan, BackendRequest $request ): ?string {
+		$output = CommandPlan::outputFor( $request->outputFormat() );
 		$command = $this->shell->createCommand( 'thumbro-transform' )
 			->unsafeParams( $plan->toCommandLine() )
 			->inputFileFromFile( CommandPlan::SOURCE, $request->srcPath() )
 			->includeStderr();
 		// A failed command may leave a partial thumbnail, which must not reach the destination.
 		$command->outputFile(
-			CommandPlan::OUTPUT,
+			$output,
 			$command->newOutputFileToFile( $request->dstPath() )->requireExitCode( 0 )
 		);
 
@@ -78,7 +79,7 @@ class CommandPlanRunner {
 		if ( $result->getExitCode() !== 0 ) {
 			return $result->getStdout() . "\nError code: " . $result->getExitCode();
 		}
-		if ( !$result->wasReceived( CommandPlan::OUTPUT ) ) {
+		if ( !$result->wasReceived( $output ) ) {
 			return $result->getStdout() . "\nNo thumbnail was produced.";
 		}
 		return null;
