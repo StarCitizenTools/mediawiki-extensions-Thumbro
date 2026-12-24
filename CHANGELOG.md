@@ -1,5 +1,33 @@
 # Changelog
 
+## [3.0.0](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/compare/v2.2.1...v3.0.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* Thumbro now requires PHP's exif extension. With `$wgShowEXIF = false`, rotated PNG files now get the wrong dimensions, as rotated JPEG and WebP files already did.
+* if $wgShellboxUrls['default'] is set, Thumbro now runs its image tools on that server. Install libvips and libwebp there, or set $wgShellboxUrls['thumbro'] = false to keep running them on the wiki's own server.
+* Thumbro now requires MediaWiki 1.47 or later and PHP 8.3 or later.
+
+### Features
+
+* offer AVIF thumbnails as an opt-in ([#136](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/issues/136)) ([fdc02b0](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/commit/fdc02b0802743db62479a84115c9c5da4264825e))
+* require MediaWiki 1.47 ([#132](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/issues/132)) ([ec73074](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/commit/ec7307479865961a0717be066a88f304de476b1e))
+* require PHP's exif extension ([#140](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/issues/140)) ([a06ced7](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/commit/a06ced7482b834c00660b9934f4aa4359820b027))
+* run image tools through Shellbox's BoxedCommand ([#135](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/issues/135)) ([d17e5f9](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/commit/d17e5f9f3cf717452ecdcb8d97e84b332daa612b))
+
+
+### Bug Fixes
+
+* delete the intermediate file of a two-step encode only once ([#134](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/issues/134)) ([89c29c2](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/commit/89c29c215641e9dd0a4a1bbffce4cecf3867ee0a))
+* keep AVIF sources when $wgTrackMediaRequestProvenance is on ([#137](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/issues/137)) ([17704d2](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/commit/17704d2f9c9348662cd1c918b01a7bdf6a11dc51))
+* report correct dimensions for mirrored and rotated PNG and WebP files ([#138](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/issues/138)) ([f46046c](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/commit/f46046c38a76d55c4ad42bda75b8065e8b99670d))
+
+
+### Performance Improvements
+
+* add the Parsoid &lt;picture&gt; wrapper without re-parsing the page ([#139](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/issues/139)) ([924aef4](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/commit/924aef4bae660994001441f9182593f034b1335e))
+
 ## [2.2.1](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/compare/v2.2.0...v2.2.1) (2026-12-19)
 
 
