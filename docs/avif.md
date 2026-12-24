@@ -5,7 +5,14 @@ Thumbro makes WebP thumbnails by default. It can also offer AVIF to browsers tha
 $wgThumbroFormats['default'] = [ 'avif', 'webp' ];
 ```
 
-AVIF thumbnails are usually smaller than WebP at similar quality. They take noticeably more CPU time to encode, especially at large sizes, and offering both formats stores up to twice as many files.
+## Is it worth it?
+AVIF thumbnails are usually smaller than WebP at similar quality, so visitors download less. Offering both formats costs you:
+- **CPU time:** AVIF takes noticeably more to encode, especially at large sizes. With a 404 handler, each thumbnail is only made when a browser first asks for it. Without one, both formats are made while the page is being rendered.
+- **Storage:** up to twice as many files.
+- **HTML:** one more `<source>` per image.
+- **CDN cache:** up to two files per thumbnail size, so the hit rate can drop a little. Pages are not split: every visitor gets the same HTML.
+
+It pays off most on wikis with many views, many images and a 404 handler, since a thumbnail is encoded once and viewed many times. On a small wiki, or without a 404 handler, WebP alone is usually the better choice.
 
 ## Before you enable it
 - **Install an AV1 encoder for libvips.** On Debian-based systems, install `libheif-plugin-aomenc`. Without one, Thumbro keeps using WebP and logs a warning. It remembers whether AVIF works for up to an hour, so a change can take that long to show.
