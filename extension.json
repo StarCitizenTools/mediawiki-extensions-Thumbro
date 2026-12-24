@@ -56,7 +56,7 @@
 		"BitmapHandlerTransform": "main",
 		"BitmapHandlerCheckImageArea": "main",
 		"LinkerMakeExternalLink": "main",
-		"ParserOutputPostCacheTransform": "main",
+		"OutputTransformFirstStage": "main",
 		"SoftwareInfo": "main"
 	},
 	"HookHandlers": {

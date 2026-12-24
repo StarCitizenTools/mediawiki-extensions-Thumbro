@@ -9,8 +9,11 @@ use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
 use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
 use MediaWiki\FileRepo\File\File;
 use MediaWiki\Media\TransformationalImageHandler;
+use MediaWiki\Parser\ContentHolder;
+use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Parser\ParserOutput;
 use MediaWikiIntegrationTestCase;
+use Wikimedia\Parsoid\Core\HtmlPageBundle;
 
 /**
  * Characterization tests for the BitmapHandlerTransform / CheckImageArea / SoftwareInfo
@@ -209,71 +212,54 @@ class MediaWikiHooksTest extends MediaWikiIntegrationTestCase {
 		);
 	}
 
-	private function parserOutput( bool $parsoid ): ParserOutput {
-		$output = new ParserOutput();
+	private function parserOutput( bool $parsoid, string $html ): ParserOutput {
+		$output = new ParserOutput( $html );
 		if ( $parsoid ) {
-			// What ParsoidParser sets on every supported MediaWiki version.
-			$output->setExtensionData( 'core:parsoid-version', '0.0.0' );
+			$output->setContentHolder(
+				ContentHolder::createFromParsoidPageBundle( HtmlPageBundle::newEmpty( $html ) )
+			);
 		}
 		return $output;
 	}
 
 	/**
 	 * Legacy output already carries the <picture> from ThumbroThumbnailImage::toHtml(); the
-	 * hook must hand it back byte for byte, without even parsing it.
+	 * hook must leave it byte for byte, without even parsing it.
 	 */
-	public function testPostCacheTransformLeavesLegacyOutputUntouched(): void {
+	public function testFirstStageLeavesLegacyOutputUntouched(): void {
 		$wrapper = $this->createMock( ParsoidPictureWrapper::class );
 		$wrapper->expects( $this->never() )->method( 'wrap' );
-		$text = '<p><img resource="./File:A.png" src="/a.webp" srcset="/b.webp 2x" class="mw-file-element"></p>';
-		$original = $text;
-		$options = [];
+		$html = '<p><img resource="./File:A.png" src="/a.webp" srcset="/b.webp 2x" class="mw-file-element"></p>';
+		$output = $this->parserOutput( false, $html );
 
-		$this->hooksWithWrapper( $wrapper )->onParserOutputPostCacheTransform(
-			$this->parserOutput( false ), $text, $options
+		$this->hooksWithWrapper( $wrapper )->onOutputTransformFirstStage(
+			$output, ParserOptions::newFromAnon()
 		);
 
-		$this->assertSame( $original, $text );
+		$this->assertFalse( $output->getContentHolder()->preferDom(), 'not converted to a DOM' );
+		$this->assertSame( $html, $output->getContentHolderText() );
 	}
 
-	public function testPostCacheTransformWrapsParsoidOutput(): void {
+	public function testFirstStageWrapsParsoidOutput(): void {
+		$output = $this->parserOutput( true, '<p>in</p>' );
 		$wrapper = $this->createMock( ParsoidPictureWrapper::class );
-		$wrapper->expects( $this->once() )->method( 'wrap' )->with( '<p>in</p>' )->willReturn( '<p>out</p>' );
-		$text = '<p>in</p>';
-		$options = [];
+		$wrapper->expects( $this->once() )->method( 'wrap' )
+			->with( $this->identicalTo( $output->getContentHolder() ) );
 
-		$this->hooksWithWrapper( $wrapper )->onParserOutputPostCacheTransform(
-			$this->parserOutput( true ), $text, $options
+		$this->hooksWithWrapper( $wrapper )->onOutputTransformFirstStage(
+			$output, ParserOptions::newFromAnon()
 		);
-
-		$this->assertSame( '<p>out</p>', $text );
 	}
 
-	public function testPostCacheTransformKeepsTextWhenNothingWasWrapped(): void {
-		$wrapper = $this->createMock( ParsoidPictureWrapper::class );
-		$wrapper->method( 'wrap' )->willReturn( null );
-		$text = '<p>in</p>';
-		$options = [];
-
-		$this->hooksWithWrapper( $wrapper )->onParserOutputPostCacheTransform(
-			$this->parserOutput( true ), $text, $options
-		);
-
-		$this->assertSame( '<p>in</p>', $text );
-	}
-
-	public function testPostCacheTransformDoesNothingWhenThumbroDisabled(): void {
+	public function testFirstStageDoesNothingWhenThumbroDisabled(): void {
 		$this->overrideConfigValue( 'ThumbroEnabled', false );
 		$wrapper = $this->createMock( ParsoidPictureWrapper::class );
 		$wrapper->expects( $this->never() )->method( 'wrap' );
-		$text = '<p>in</p>';
-		$options = [];
+		$output = $this->parserOutput( true, '<p>in</p>' );
 
-		$this->hooksWithWrapper( $wrapper )->onParserOutputPostCacheTransform(
-			$this->parserOutput( true ), $text, $options
+		$this->hooksWithWrapper( $wrapper )->onOutputTransformFirstStage(
+			$output, ParserOptions::newFromAnon()
 		);
-
-		$this->assertSame( '<p>in</p>', $text );
 	}
 
 	private function valueForKeyContaining( array $software, string $needle ): ?string {

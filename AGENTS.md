@@ -130,9 +130,10 @@ helpers (`Linker/PictureSource`, `Linker/AlternateSources`, `Linker/CrawlerAncho
   - The crawler anchor is added during the parse by `Parsoid/CrawlerAnchorProcessor` (a
     `ParsoidModules` DOM processor), so it is in the canonical Parsoid HTML.
   - The `<picture>` wrapper is added to read views by `Parsoid/ParsoidPictureWrapper`, from the
-    `ParserOutputPostCacheTransform` hook. It must not go into the canonical Parsoid HTML that
-    the parser cache stores and editors load: VisualEditor takes the media element's parent as
-    its link wrapper, so a `<picture>` there would make it read the image as unlinked.
+    `OutputTransformFirstStage` hook, on the DOM that core's own output stages go on to use. It
+    must not go into the canonical Parsoid HTML that the parser cache stores and editors load:
+    VisualEditor takes the media element's parent as its link wrapper, so a `<picture>` there
+    would make it read the image as unlinked.
 - Both Parsoid paths act only on files whose handler is one of Thumbro's
   (`MediaHandlers::isThumbroHandler()`), as `toHtml()` only renders those.
 - `tests/phpunit/integration/ParserParityTest.php` renders the same wikitext with both parsers

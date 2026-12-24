@@ -20,7 +20,8 @@ use MediaWiki\Media\Hook\BitmapHandlerCheckImageAreaHook;
 use MediaWiki\Media\Hook\BitmapHandlerTransformHook;
 use MediaWiki\Media\MediaTransformOutput;
 use MediaWiki\Media\TransformationalImageHandler;
-use MediaWiki\Parser\Hook\ParserOutputPostCacheTransformHook;
+use MediaWiki\OutputTransform\Hook\OutputTransformFirstStageHook;
+use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Parser\ParserOutput;
 use MediaWiki\Specials\Hook\SoftwareInfoHook;
 
@@ -28,7 +29,7 @@ class MediaWikiHooks implements
 	BitmapHandlerTransformHook,
 	BitmapHandlerCheckImageAreaHook,
 	LinkerMakeExternalLinkHook,
-	ParserOutputPostCacheTransformHook,
+	OutputTransformFirstStageHook,
 	SoftwareInfoHook
 {
 	private readonly Config $config;
@@ -143,30 +144,26 @@ class MediaWikiHooks implements
 	/**
 	 * Add Thumbro's <picture> wrapper to media in Parsoid read views.
 	 *
-	 * Under the legacy parser ThumbroThumbnailImage::toHtml() renders the wrapper; Parsoid never
-	 * calls toHtml(), so its output gets the same structure here. This hook runs in the output
-	 * pipeline that shapes read views and action=parse output, but not the canonical Parsoid
-	 * HTML that the parser cache stores and editors load, which must keep the media structure
-	 * the Parsoid spec defines (see ParsoidPictureWrapper).
+	 * This hook runs in the output pipeline that shapes read views and action=parse output, but
+	 * not the canonical Parsoid HTML; see ParsoidPictureWrapper for why that matters.
 	 *
-	 * @param ParserOutput $parserOutput
-	 * @param string &$text Body HTML being transformed
-	 * @param array &$options
-	 * @return void
+	 * It has to be the first stage, not the last: a later stage expands the relative `resource`
+	 * URLs that identify the files (see MediaResource).
+	 *
+	 * @param ParserOutput &$parserOutput The pipeline's own copy, unless its caller turned
+	 *   allowClone off; those callers put the canonical HTML back themselves
+	 * @param ParserOptions $parserOptions
 	 */
-	public function onParserOutputPostCacheTransform( $parserOutput, &$text, &$options ): void {
+	public function onOutputTransformFirstStage(
+		ParserOutput &$parserOutput, ParserOptions $parserOptions
+	): void {
 		if ( $this->config->get( 'ThumbroEnabled' ) !== true ) {
 			return;
 		}
-		// Legacy output already has the wrapper, from toHtml(). ParsoidParser sets this, and
-		// core's own output stages use it to tell the two apart.
-		if ( $parserOutput->getExtensionData( 'core:parsoid-version' ) === null ) {
-			return;
-		}
-
-		$wrapped = $this->pictureWrapper->wrap( $text );
-		if ( $wrapped !== null ) {
-			$text = $wrapped;
+		// Legacy output already has the wrapper, from toHtml().
+		$content = $parserOutput->getContentHolder();
+		if ( $content->isParsoidContent() ) {
+			$this->pictureWrapper->wrap( $content );
 		}
 	}
 

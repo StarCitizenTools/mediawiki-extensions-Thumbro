@@ -10,7 +10,7 @@ use MediaWiki\Title\Title;
  *
  * Parsoid emits `resource` as a relative title ("./File:Foo.jpg"), which is what a DOM
  * processor sees during the parse. The read-view output pipeline expands it to an absolute URL
- * only after ParserOutputPostCacheTransform, so that hook sees the relative form too.
+ * only after OutputTransformFirstStage, so that hook sees the relative form too.
  *
  * The file is resolved through its title rather than derived from the thumbnail path, which is
  * silently wrong for foreign repos and custom thumb scripts.
