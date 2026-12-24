@@ -17,7 +17,7 @@ namespace MediaWiki\Extension\Thumbro\Linker;
 class PictureSource {
 
 	/**
-	 * The sources a thumbnail starts with, before the ThumbroBeforeProduceHtml hook runs: one
+	 * The source for the thumbnail's own format, which follows any {@see AlternateSources}: one
 	 * <source> carrying the img's srcset, with the img's own URL as its 1x candidate.
 	 *
 	 * @param string $url The img's src

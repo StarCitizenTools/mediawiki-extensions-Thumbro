@@ -15,6 +15,8 @@ use MediaWiki\Extension\Thumbro\Backend\Resize\VipsResizer;
 use MediaWiki\Extension\Thumbro\Image\ExifCommentWriter;
 use MediaWiki\Extension\Thumbro\Image\VipsHeaderAlphaDetector;
 use MediaWiki\Extension\Thumbro\Image\VipsHeaderOrientationDetector;
+use MediaWiki\Extension\Thumbro\Linker\AlternateSources;
+use MediaWiki\Extension\Thumbro\Options\AlternateFormats;
 use MediaWiki\Extension\Thumbro\Options\OutputFormatResolver;
 use MediaWiki\Extension\Thumbro\Options\TransformOptionsResolver;
 use MediaWiki\Extension\Thumbro\Parsoid\ParsoidPictureWrapper;
@@ -125,8 +127,25 @@ return [
 		);
 	},
 
+	'Thumbro.AlternateFormats' => static function ( MediaWikiServices $services ): AlternateFormats {
+		return new AlternateFormats(
+			$services->get( 'Thumbro.OutputFormatResolver' ),
+			$services->get( 'Thumbro.OptionsResolver' ),
+			$services->get( 'Thumbro.Encoders' ),
+			(int)$services->getConfigFactory()->makeConfig( 'thumbro' )->get( 'ThumbroMaxAnimatedArea' )
+		);
+	},
+
+	'Thumbro.AlternateSources' => static function ( MediaWikiServices $services ): AlternateSources {
+		return new AlternateSources( $services->get( 'Thumbro.AlternateFormats' ) );
+	},
+
 	'Thumbro.ParsoidPictureWrapper' => static function ( MediaWikiServices $services ): ParsoidPictureWrapper {
-		return new ParsoidPictureWrapper( $services->getRepoGroup(), $services->getHookContainer() );
+		return new ParsoidPictureWrapper(
+			$services->getRepoGroup(),
+			$services->getHookContainer(),
+			$services->get( 'Thumbro.AlternateSources' )
+		);
 	},
 
 	'Thumbro.VersionProviders' => static function ( MediaWikiServices $services ): array {

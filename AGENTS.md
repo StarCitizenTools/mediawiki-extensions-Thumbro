@@ -99,6 +99,12 @@ pluggable **`Encoder`** writes the thumbnail. The `EncodePipeline` coordinator w
   ones: a destination in neither format takes the first match. A mistake here is logged, never thrown,
   since thumbnails are named while pages render: an unusable preferred format is skipped, an
   unusable fallback becomes WebP.
+- **Preferred formats** (those before the fallback) are offered as extra `<source>` elements. Their
+  thumbnails carry the `thumbroFormat` transform param, which `ThumbroHandlerTrait` puts in the name
+  (`avif-250px-Foo.jpg.avif`), because core validates a name's extension against the params in it.
+  `AlternateFormats` decides per file which formats are offered; the same check makes
+  `normaliseParams()` refuse any other request. Browsers do not fall back when a `<source>` fails to
+  load, so only offer what can be made.
 - **Config is self-describing.** Each `wgThumbroOptions["<mime>"]` block declares `enabled`, a
   `resize` stage (`options` = vips load/resize opts), and an ordered `encode` list. Each entry
   names an `encoder`, its own `options` bag, and an optional `when` capability guard
@@ -122,7 +128,7 @@ pluggable **`Encoder`** writes the thumbnail. The `EncodePipeline` coordinator w
 Thumbro's image markup (the `<picture>` wrapper with its `<source>` elements, and the hidden
 crawler anchor) must come out the same under the legacy parser and Parsoid. The two parsers
 build media HTML differently, so each has its own path; the markup itself lives in shared
-helpers (`Linker/PictureSource`, `Linker/CrawlerAnchor`) so the paths cannot drift.
+helpers (`Linker/PictureSource`, `Linker/AlternateSources`, `Linker/CrawlerAnchor`) so the paths cannot drift.
 
 - **Legacy parser:** `ThumbroThumbnailImage::toHtml()` renders everything.
 - **Parsoid** never calls `toHtml()`; it builds the media DOM itself from core's file info.

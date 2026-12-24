@@ -5,6 +5,7 @@ namespace MediaWiki\Extension\Thumbro;
 
 use InvalidArgumentException;
 use MediaWiki\Extension\Thumbro\Hooks\HookRunner as ThumbroHookRunner;
+use MediaWiki\Extension\Thumbro\Linker\AlternateSources;
 use MediaWiki\Extension\Thumbro\Linker\CrawlerAnchor;
 use MediaWiki\Extension\Thumbro\Linker\PictureSource;
 use MediaWiki\HookContainer\HookRunner;
@@ -66,13 +67,19 @@ class ThumbroThumbnailImage extends ThumbnailImage {
 		}
 
 		// MODIFIED
-		$hookContainer = MediaWikiServices::getInstance()->getHookContainer();
+		$services = MediaWikiServices::getInstance();
+		$hookContainer = $services->getHookContainer();
 
 		( new HookRunner( $hookContainer ) )
 			->onThumbnailBeforeProduceHTML( $this, $attribs, $linkAttribs );
 
-		// Move srcset from img to source element
-		$sources = PictureSource::initialSources( $this->url, $attribs['srcset'] ?? null );
+		// Offer the preferred formats first, then move srcset from img to source element
+		/** @var AlternateSources $alternateSources */
+		$alternateSources = $services->getService( 'Thumbro.AlternateSources' );
+		$sources = [
+			...$alternateSources->forThumbnail( $this ),
+			...PictureSource::initialSources( $this->url, $attribs['srcset'] ?? null ),
+		];
 		unset( $attribs['srcset'] );
 		( new ThumbroHookRunner( $hookContainer ) )->onThumbroBeforeProduceHtml( $this, $sources );
 

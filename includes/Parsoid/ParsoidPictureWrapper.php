@@ -4,6 +4,7 @@ declare( strict_types=1 );
 namespace MediaWiki\Extension\Thumbro\Parsoid;
 
 use MediaWiki\Extension\Thumbro\Hooks\HookRunner as ThumbroHookRunner;
+use MediaWiki\Extension\Thumbro\Linker\AlternateSources;
 use MediaWiki\Extension\Thumbro\Linker\PictureSource;
 use MediaWiki\Extension\Thumbro\MediaHandlers;
 use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
@@ -35,6 +36,7 @@ class ParsoidPictureWrapper {
 	public function __construct(
 		private readonly RepoGroup $repoGroup,
 		private readonly HookContainer $hookContainer,
+		private readonly AlternateSources $alternateSources,
 	) {
 	}
 
@@ -133,7 +135,10 @@ class ParsoidPictureWrapper {
 		] );
 		$thumbnail->responsiveUrls = self::responsiveUrls( $srcset );
 
-		$sources = PictureSource::initialSources( $src, $srcset );
+		$sources = [
+			...$this->alternateSources->forThumbnail( $thumbnail ),
+			...PictureSource::initialSources( $src, $srcset ),
+		];
 		( new ThumbroHookRunner( $this->hookContainer ) )->onThumbroBeforeProduceHtml( $thumbnail, $sources );
 
 		$picture = $doc->createElement( 'picture' );

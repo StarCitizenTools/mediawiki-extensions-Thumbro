@@ -58,17 +58,19 @@ Default:
 $wgThumbroFormats = [ 'default' => [ 'webp' ] ];
 ```
 
-To make JPEG thumbnails AVIF instead of WebP:
+To offer AVIF to browsers that support it, and WebP to the rest:
 ```php
-$wgThumbroFormats['image/jpeg'] = [ 'avif' ];
+$wgThumbroFormats['default'] = [ 'avif', 'webp' ];
 ```
 
-AVIF thumbnails are smaller, but take longer to encode, and older browsers cannot show them. Before you enable AVIF:
+Thumbro then adds the AVIF thumbnail as a `<source>` of the image's `<picture>`. The `<img>`, the API and link previews keep using WebP. AVIF is offered for JPEG and static WebP files. Animated WebP, GIF and PNG stay WebP, and so do images that are too small to have an AVIF thumbnail for high-density screens.
+
+`[ 'avif' ]` alone replaces WebP, for JPEG files only. It stores fewer files, but visitors and services that cannot read AVIF see no image.
+
+AVIF thumbnails are usually smaller, but take longer to encode, and offering both formats stores twice as many files. Before you enable AVIF:
 - libvips must be able to write it. On Debian-based systems, install `libheif-plugin-aomenc`. Without it Thumbro keeps using WebP and logs a warning. Thumbro remembers for up to an hour whether AVIF works, so a change may take that long to show.
 - Your web server must send `.avif` files as `image/avif`.
-- A [404 handler](https://www.mediawiki.org/wiki/Manual:Thumb_handler.php) is recommended, so that thumbnails are not encoded while a page is being parsed.
-
-Only JPEG thumbnails can be AVIF for now. Other types keep using WebP. Listing `webp` after `avif` currently gives WebP only.
+- A [404 handler](https://www.mediawiki.org/wiki/Manual:Thumb_handler.php) is recommended, so that thumbnails are not encoded while a page is being parsed. With one, raise the `renderfile-nonstandard` limit in [`$wgRateLimits`](https://www.mediawiki.org/wiki/Manual:$wgRateLimits) to match `renderfile`: MediaWiki counts AVIF thumbnails offered next to WebP as non-standard and by default lets a visitor trigger only 70 new ones per 30 seconds. Images over the limit appear broken until the page is reloaded.
 
 ### `$wgThumbroOptions`
 Controls how each file type is thumbnailed as a **resize → encode** pipeline. The defaults are tuned per format, so most wikis never need to change this.
