@@ -3,8 +3,8 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Backend\Encoder;
 
+use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
 use MediaWiki\Extension\Thumbro\Shell\ShellCommand;
-use MediaWiki\Extension\Thumbro\Shell\ShellCommandFactory;
 
 /**
  * cwebp (libwebp) encoder. Two-step, static only: consumes a vips-resized PNG intermediate and
@@ -15,6 +15,7 @@ class CwebpEncoder implements Encoder {
 
 	public function __construct(
 		private readonly string $command,
+		private readonly BoxedShell $shell,
 	) {
 	}
 
@@ -23,7 +24,7 @@ class CwebpEncoder implements Encoder {
 	}
 
 	public function isAvailable(): bool {
-		return $this->command !== '' && is_executable( $this->command );
+		return $this->shell->canRun( $this->command );
 	}
 
 	public function supportsAnimation(): bool {
@@ -42,11 +43,7 @@ class CwebpEncoder implements Encoder {
 		return 'png';
 	}
 
-	public function planEncode(
-		ShellCommandFactory $factory, EncodeInput $input, string $dstPath, array $options
-	): ShellCommand {
-		$command = $factory->create( 'libwebp', $this->command, $options, 'libwebp' );
-		$command->setIO( $input->resizeCommand, $dstPath );
-		return $command;
+	public function planEncode( EncodeInput $input, string $output, array $options ): ShellCommand {
+		return new ShellCommand( $this->command, $options, $input->path, $output, 'libwebp' );
 	}
 }

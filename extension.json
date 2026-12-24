@@ -30,7 +30,8 @@
 				"Thumbro.EncodePipeline",
 				"RepoGroup",
 				"TempFSFileFactory",
-				"UrlUtils"
+				"UrlUtils",
+				"Thumbro.BoxedShell"
 			]
 		}
 	},
@@ -66,7 +67,8 @@
 				"Thumbro.OptionsResolver",
 				"Thumbro.EncodePipeline",
 				"Thumbro.VersionProviders",
-				"Thumbro.ParsoidPictureWrapper"
+				"Thumbro.ParsoidPictureWrapper",
+				"Thumbro.BoxedShell"
 			]
 		}
 	},

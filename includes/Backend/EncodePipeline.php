@@ -9,7 +9,6 @@ use MediaWiki\Extension\Thumbro\Backend\Encoder\EncoderRouter;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\FileTraits;
 use MediaWiki\Extension\Thumbro\Backend\Resize\Resizer;
 use MediaWiki\Extension\Thumbro\Image\AlphaDetector;
-use MediaWiki\Extension\Thumbro\Shell\ShellCommandFactory;
 use MediaWiki\Media\MediaTransformOutput;
 
 /**
@@ -26,7 +25,6 @@ class EncodePipeline {
 	 * @param Resizer $resizer
 	 * @param EncoderRouter $router
 	 * @param AlphaDetector $alphaDetector
-	 * @param ShellCommandFactory $shellFactory
 	 * @param int $maxAnimatedArea Animation is only emitted for sources at or under this area.
 	 * @param CommandPlanRunner $runner
 	 */
@@ -35,7 +33,6 @@ class EncodePipeline {
 		private readonly Resizer $resizer,
 		private readonly EncoderRouter $router,
 		private readonly AlphaDetector $alphaDetector,
-		private readonly ShellCommandFactory $shellFactory,
 		private readonly int $maxAnimatedArea,
 		private readonly CommandPlanRunner $runner,
 	) {
@@ -86,23 +83,22 @@ class EncodePipeline {
 		}
 
 		if ( $encoder->requiresResizedInput() ) {
+			$resized = 'resized.' . $encoder->intermediateFormat();
 			$resize = $this->resizer->planResize(
-				$this->shellFactory,
-				$request->srcPath(),
+				CommandPlan::SOURCE,
 				$loadOptions,
 				$request->physicalSize(),
-				(string)$encoder->intermediateFormat()
+				$resized
 			);
 			$encode = $encoder->planEncode(
-				$this->shellFactory, EncodeInput::fromResized( $resize ), $request->dstPath(), $choice->options
+				EncodeInput::fromResized( $resized ), CommandPlan::OUTPUT, $choice->options
 			);
 			return CommandPlan::of( $resize, $encode );
 		}
 
 		$encode = $encoder->planEncode(
-			$this->shellFactory,
-			EncodeInput::fromSource( $request->srcPath(), $request->physicalSize(), $loadOptions ),
-			$request->dstPath(),
+			EncodeInput::fromSource( CommandPlan::SOURCE, $request->physicalSize(), $loadOptions ),
+			CommandPlan::OUTPUT,
 			$choice->options
 		);
 		return CommandPlan::of( $encode );

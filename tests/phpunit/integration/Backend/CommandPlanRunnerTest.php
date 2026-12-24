@@ -8,17 +8,20 @@ use MediaWiki\Extension\Thumbro\Backend\CommandPlan;
 use MediaWiki\Extension\Thumbro\Backend\CommandPlanRunner;
 use MediaWiki\Extension\Thumbro\Image\ExifCommentWriter;
 use MediaWiki\Extension\Thumbro\Options\TransformOptions;
+use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
 use MediaWiki\Extension\Thumbro\Shell\ShellCommand;
-use MediaWiki\Extension\Thumbro\Shell\ShellCommandFactory;
 use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
 use MediaWiki\FileRepo\File\File;
 use MediaWiki\Media\MediaTransformError;
 use MediaWiki\Media\TransformationalImageHandler;
 use MediaWikiIntegrationTestCase;
+use Shellbox\Command\BoxedCommand;
+use Shellbox\Command\BoxedExecutor;
+use Shellbox\Command\BoxedResult;
+use Shellbox\Command\OutputFileToFile;
 
 /**
  * @covers \MediaWiki\Extension\Thumbro\Backend\CommandPlanRunner
- * @covers \MediaWiki\Extension\Thumbro\Shell\ShellCommand
  * @group Thumbro
  */
 class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
@@ -26,14 +29,16 @@ class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
 	private function request(
 		TransformationalImageHandler $handler,
 		bool $setComment = false,
-		string $comment = ''
+		string $comment = '',
+		string $srcPath = '/src.gif',
+		string $dstPath = '/out.webp'
 	): BackendRequest {
 		return new BackendRequest(
 			$handler,
 			$this->createMock( File::class ),
 			[
-				'srcPath' => '/src.gif',
-				'dstPath' => '/out.webp',
+				'srcPath' => $srcPath,
+				'dstPath' => $dstPath,
 				'dstUrl' => '/w/thumb/out.webp',
 				'clientWidth' => 84,
 				'clientHeight' => 120,
@@ -45,15 +50,40 @@ class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
 		);
 	}
 
-	private function command( int $exit, string $err = '' ): ShellCommand {
-		$command = $this->createMock( ShellCommand::class );
-		$command->method( 'execute' )->willReturn( $exit );
-		$command->method( 'getErrorString' )->willReturn( $err );
-		return $command;
+	private function plan( string $command = '/bin/x' ): CommandPlan {
+		return CommandPlan::of( new ShellCommand( $command, [], CommandPlan::SOURCE, CommandPlan::OUTPUT ) );
+	}
+
+	/** A shell whose commands all end with $result, without running anything. */
+	private function shell( ?BoxedResult $result ): BoxedShell {
+		$shell = $this->createMock( BoxedShell::class );
+		$shell->method( 'createCommand' )
+			->willReturn( new BoxedCommand( $this->createMock( BoxedExecutor::class ) ) );
+		$shell->method( 'execute' )->willReturn( $result );
+		return $shell;
+	}
+
+	private function result( int $exitCode, string $output = '', bool $thumbnail = false ): BoxedResult {
+		$result = ( new BoxedResult() )->exitCode( $exitCode )->stdout( $output );
+		if ( $thumbnail ) {
+			$result->addOutputFile( CommandPlan::OUTPUT, new OutputFileToFile( '/out.webp' ) );
+		}
+		return $result;
+	}
+
+	/** An executable that stands in for an image tool. */
+	private function stubTool( string $body ): string {
+		$path = $this->getNewTempFile();
+		file_put_contents( $path, "#!/bin/sh\n$body" );
+		chmod( $path, 0755 );
+		return $path;
 	}
 
 	public function testEmptyPlanReturnsTrueAndLeavesMtoUntouched(): void {
-		$runner = new CommandPlanRunner( $this->createMock( ExifCommentWriter::class ) );
+		$runner = new CommandPlanRunner(
+			$this->createMock( BoxedShell::class ),
+			$this->createMock( ExifCommentWriter::class )
+		);
 		$mto = null;
 		$result = $runner->run( CommandPlan::empty(), $this->request( $this->createMock(
 			TransformationalImageHandler::class
@@ -63,31 +93,89 @@ class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
 		$this->assertNull( $mto );
 	}
 
-	public function testFailingCommandSetsErrorAndReturnsFalse(): void {
+	/** @dataProvider provideFailures */
+	public function testFailureSetsErrorAndReturnsFalse( ?array $result, string $expectedError ): void {
 		$errorMto = $this->createMock( MediaTransformError::class );
 		$handler = $this->createMock( TransformationalImageHandler::class );
-		$handler->method( 'getMediaTransformError' )->willReturn( $errorMto );
+		$handler->expects( $this->once() )->method( 'getMediaTransformError' )
+			->with( $this->anything(), $this->stringContains( $expectedError ) )
+			->willReturn( $errorMto );
 
-		$runner = new CommandPlanRunner( $this->createMock( ExifCommentWriter::class ) );
+		$runner = new CommandPlanRunner(
+			$this->shell( $result === null ? null : $this->result( ...$result ) ),
+			$this->createMock( ExifCommentWriter::class )
+		);
 		$mto = null;
-		$result = $runner->run(
-			CommandPlan::of( $this->command( 1, 'boom' ) ),
-			$this->request( $handler ),
+
+		$this->assertFalse( $runner->run( $this->plan(), $this->request( $handler ), $mto ) );
+		$this->assertSame( $errorMto, $mto );
+	}
+
+	public static function provideFailures(): iterable {
+		yield 'command fails' => [ [ 1, 'boom' ], "boom\nError code: 1" ];
+		yield 'command succeeds without a thumbnail' => [ [ 0 ], 'No thumbnail was produced' ];
+		yield 'command cannot be run' => [ null, 'could not be run' ];
+	}
+
+	/** Runs for real: a failing tool's partial output must not reach the destination. */
+	public function testPartialThumbnailOfFailedCommandIsDiscarded(): void {
+		$handler = $this->createMock( TransformationalImageHandler::class );
+		$handler->method( 'getMediaTransformError' )
+			->willReturn( $this->createMock( MediaTransformError::class ) );
+		$src = $this->getNewTempFile();
+		$dst = $this->getNewTempFile();
+		file_put_contents( $dst, 'untouched' );
+
+		$runner = $this->getServiceContainer()->get( 'Thumbro.CommandPlanRunner' );
+		$mto = null;
+		$runner->run(
+			$this->plan( $this->stubTool( 'echo partial > "$3"; exit 3' ) ),
+			$this->request( $handler, false, '', $src, $dst ),
 			$mto
 		);
 
-		$this->assertFalse( $result );
-		$this->assertSame( $errorMto, $mto );
+		$this->assertInstanceOf( MediaTransformError::class, $mto );
+		$this->assertStringEqualsFile( $dst, 'untouched' );
+	}
+
+	/** Runs for real: both tools share one box, and errors of the first are reported. */
+	public function testTwoCommandsRunInOneBox(): void {
+		$copy = $this->stubTool( 'cat "$1" > "$3"' );
+		$src = $this->getNewTempFile();
+		$dst = $this->getNewTempFile();
+		file_put_contents( $src, 'pixels' );
+		$last = new ShellCommand( $copy, [], 'middle', CommandPlan::OUTPUT );
+		$runner = $this->getServiceContainer()->get( 'Thumbro.CommandPlanRunner' );
+
+		$mto = null;
+		$runner->run(
+			CommandPlan::of( new ShellCommand( $copy, [], CommandPlan::SOURCE, 'middle' ), $last ),
+			$this->request( $this->createMock( TransformationalImageHandler::class ), false, '', $src, $dst ),
+			$mto
+		);
+		$this->assertInstanceOf( ThumbroThumbnailImage::class, $mto );
+		$this->assertStringEqualsFile( $dst, 'pixels' );
+
+		$handler = $this->createMock( TransformationalImageHandler::class );
+		$handler->expects( $this->once() )->method( 'getMediaTransformError' )
+			->with( $this->anything(), "bad resize\n\nError code: 4" )
+			->willReturn( $this->createMock( MediaTransformError::class ) );
+		$fail = $this->stubTool( 'echo bad resize >&2; exit 4' );
+		$runner->run(
+			CommandPlan::of( new ShellCommand( $fail, [], CommandPlan::SOURCE, 'middle' ), $last ),
+			$this->request( $handler, false, '', $src, $dst ),
+			$mto
+		);
 	}
 
 	public function testSuccessBuildsThumbnailAndReturnsFalse(): void {
 		$exif = $this->createMock( ExifCommentWriter::class );
 		$exif->expects( $this->never() )->method( 'write' );
 
-		$runner = new CommandPlanRunner( $exif );
+		$runner = new CommandPlanRunner( $this->shell( $this->result( 0, '', true ) ), $exif );
 		$mto = null;
 		$result = $runner->run(
-			CommandPlan::of( $this->command( 0 ) ),
+			$this->plan(),
 			$this->request( $this->createMock( TransformationalImageHandler::class ) ),
 			$mto
 		);
@@ -100,10 +188,10 @@ class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
 		$exif = $this->createMock( ExifCommentWriter::class );
 		$exif->expects( $this->once() )->method( 'write' )->with( '/out.webp', 'a caption' );
 
-		$runner = new CommandPlanRunner( $exif );
+		$runner = new CommandPlanRunner( $this->shell( $this->result( 0, '', true ) ), $exif );
 		$mto = null;
 		$runner->run(
-			CommandPlan::of( $this->command( 0 ) ),
+			$this->plan(),
 			$this->request( $this->createMock( TransformationalImageHandler::class ), true, 'a caption' ),
 			$mto
 		);
@@ -113,22 +201,22 @@ class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
 		$exif = $this->createMock( ExifCommentWriter::class );
 		$exif->expects( $this->never() )->method( 'write' );
 
-		$runner = new CommandPlanRunner( $exif );
+		$runner = new CommandPlanRunner( $this->shell( $this->result( 0, '', true ) ), $exif );
 		$mto = null;
 		$runner->run(
-			CommandPlan::of( $this->command( 0 ) ),
+			$this->plan(),
 			$this->request( $this->createMock( TransformationalImageHandler::class ), true, '' ),
 			$mto
 		);
 	}
 
 	/**
-	 * The intermediate file must outlive the first command, then be deleted exactly once: a second
-	 * attempt raises an unlink() warning, which error handlers see even when it is suppressed.
+	 * Runs for real: a two-step plan must raise no PHP warnings, which error handlers see even
+	 * when they are suppressed, and must leave only a complete thumbnail behind.
 	 *
 	 * @dataProvider provideTwoStepPlans
 	 */
-	public function testIntermediateFileIsDeletedOnce(
+	public function testTwoStepPlanCleansUp(
 		string $resizeScript, string $encodeScript, ?string $expectedOutput
 	): void {
 		$dir = $this->getNewTempDirectory();
@@ -139,21 +227,11 @@ class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
 		$handler = $this->createMock( TransformationalImageHandler::class );
 		$handler->method( 'getMediaTransformError' )
 			->willReturn( $this->createMock( MediaTransformError::class ) );
-		$runner = new CommandPlanRunner( $this->createMock( ExifCommentWriter::class ) );
-		$factory = new ShellCommandFactory( $this->getServiceContainer()->getTempFSFileFactory() );
-		$intermediatePath = '';
-
-		// Like EncodePipeline, hand the runner the only reference to the commands.
-		$plan = function () use (
-			$factory, $dir, $srcPath, $dstPath, $resizeScript, $encodeScript, &$intermediatePath
-		): CommandPlan {
-			$resize = $factory->create( 'resize', $this->writeScript( "$dir/resize", $resizeScript ), [] );
-			$resize->setIO( $srcPath, 'gif', ShellCommand::TEMP_OUTPUT );
-			$intermediatePath = $resize->getOutput();
-			$encode = $factory->create( 'encode', $this->writeScript( "$dir/encode", $encodeScript ), [] );
-			$encode->setIO( $resize, $dstPath );
-			return CommandPlan::of( $resize, $encode );
-		};
+		$runner = $this->getServiceContainer()->get( 'Thumbro.CommandPlanRunner' );
+		$plan = CommandPlan::of(
+			new ShellCommand( $this->stubTool( $resizeScript ), [], CommandPlan::SOURCE, 'resized.gif' ),
+			new ShellCommand( $this->stubTool( $encodeScript ), [], 'resized.gif', CommandPlan::OUTPUT )
+		);
 
 		$errors = [];
 		set_error_handler( static function ( int $level, string $message ) use ( &$errors ): bool {
@@ -162,7 +240,7 @@ class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
 		} );
 		try {
 			$mto = null;
-			$runner->run( $plan(), $this->request( $handler ), $mto );
+			$runner->run( $plan, $this->request( $handler, false, '', $srcPath, $dstPath ), $mto );
 		} finally {
 			restore_error_handler();
 		}
@@ -172,7 +250,6 @@ class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
 			$expectedOutput === null ? MediaTransformError::class : ThumbroThumbnailImage::class,
 			$mto
 		);
-		$this->assertFileDoesNotExist( $intermediatePath );
 		if ( $expectedOutput === null ) {
 			$this->assertFileDoesNotExist( $dstPath );
 		} else {
@@ -187,11 +264,5 @@ class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
 		yield 'both commands succeed' => [ $copy, $copy, 'image' ];
 		yield 'first command fails' => [ $fail, $copy, null ];
 		yield 'second command fails' => [ $copy, $fail, null ];
-	}
-
-	private function writeScript( string $path, string $body ): string {
-		file_put_contents( $path, "#!/bin/sh\n$body\n" );
-		chmod( $path, 0755 );
-		return $path;
 	}
 }

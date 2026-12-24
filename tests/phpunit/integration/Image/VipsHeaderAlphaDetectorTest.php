@@ -45,37 +45,45 @@ class VipsHeaderAlphaDetectorTest extends MediaWikiIntegrationTestCase {
 		$vipsthumbnail = $this->bin( 'vipsthumbnail' );
 		$this->bin( 'vipsheader' );
 		$src = $this->makeGif( 'thumbro_tr_', true );
-		$this->assertTrue( ( new VipsHeaderAlphaDetector( $vipsthumbnail ) )->hasAlpha( $src ) );
+		$this->assertTrue( ( new VipsHeaderAlphaDetector( $vipsthumbnail, $this->shell() ) )->hasAlpha( $src ) );
 	}
 
 	public function testOpaqueGifReportsNoAlpha(): void {
 		$vipsthumbnail = $this->bin( 'vipsthumbnail' );
 		$this->bin( 'vipsheader' );
 		$src = $this->makeGif( 'thumbro_op_', false );
-		$this->assertFalse( ( new VipsHeaderAlphaDetector( $vipsthumbnail ) )->hasAlpha( $src ) );
+		$this->assertFalse( ( new VipsHeaderAlphaDetector( $vipsthumbnail, $this->shell() ) )->hasAlpha( $src ) );
 	}
 
 	/**
 	 * A probe the detector already handles must not also surface as an ERROR on the exec
 	 * channel via MediaWiki's global stderr logging (#104).
 	 */
-	public function testMissingSourceReturnsFalseAndLogsNoError(): void {
+	public function testUnreadableImageReturnsFalseAndLogsNoError(): void {
 		$vipsthumbnail = $this->bin( 'vipsthumbnail' );
 		$this->bin( 'vipsheader' );
 		$logger = $this->captureExecLog();
 
 		$this->assertFalse(
-			( new VipsHeaderAlphaDetector( $vipsthumbnail ) )->hasAlpha( '/nonexistent/thumbro-does-not-exist.gif' )
+			( new VipsHeaderAlphaDetector( $vipsthumbnail, $this->shell() ) )->hasAlpha( __FILE__ )
 		);
 		$this->assertExecLogHasNoErrors( $logger,
 			'a probe failure the detector already handles is not an exec-channel error' );
+	}
+
+	public function testMissingSourceReturnsFalse(): void {
+		$this->assertFalse(
+			( new VipsHeaderAlphaDetector( $this->bin( 'vipsthumbnail' ), $this->shell() ) )
+				->hasAlpha( '/nonexistent/thumbro-does-not-exist.gif' )
+		);
 	}
 
 	public function testVipsheaderMissingFromCommandDirReturnsFalse(): void {
 		// vipsheader is looked up as a sibling of the configured vips command; a command
 		// whose directory has no vipsheader can't be probed => safe false.
 		$this->assertFalse(
-			( new VipsHeaderAlphaDetector( '/nonexistent-thumbro-dir/vipsthumbnail' ) )->hasAlpha( '/tmp/whatever.gif' )
+			( new VipsHeaderAlphaDetector( '/nonexistent-thumbro-dir/vipsthumbnail', $this->shell() ) )
+				->hasAlpha( __FILE__ )
 		);
 	}
 }

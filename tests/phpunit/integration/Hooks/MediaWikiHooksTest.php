@@ -5,6 +5,7 @@ namespace MediaWiki\Extension\Thumbro\Tests\Integration\Hooks;
 
 use MediaWiki\Extension\Thumbro\Hooks\MediaWikiHooks;
 use MediaWiki\Extension\Thumbro\Parsoid\ParsoidPictureWrapper;
+use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
 use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
 use MediaWiki\FileRepo\File\File;
 use MediaWiki\Media\TransformationalImageHandler;
@@ -56,7 +57,8 @@ class MediaWikiHooksTest extends MediaWikiIntegrationTestCase {
 			$services->get( 'Thumbro.OptionsResolver' ),
 			$services->get( 'Thumbro.EncodePipeline' ),
 			$services->get( 'Thumbro.VersionProviders' ),
-			$services->get( 'Thumbro.ParsoidPictureWrapper' )
+			$services->get( 'Thumbro.ParsoidPictureWrapper' ),
+			$services->get( 'Thumbro.BoxedShell' )
 		);
 	}
 
@@ -160,6 +162,17 @@ class MediaWikiHooksTest extends MediaWikiIntegrationTestCase {
 		$this->assertNull( $mto );
 	}
 
+	public function testReturnsTrueAndSkipsWhenShellUnavailable(): void {
+		$shell = $this->createMock( BoxedShell::class );
+		$shell->method( 'isAvailable' )->willReturn( false );
+		$this->setService( 'Thumbro.BoxedShell', $shell );
+		$params = [ 'srcPath' => '/tmp/x.gif', 'dstPath' => '/tmp/x.webp' ];
+		$mto = null;
+		$ret = $this->hooks()->onBitmapHandlerTransform( $this->gifHandler(), $this->gifFile(), $params, $mto );
+		$this->assertTrue( $ret, 'core must handle the transform when no command can run' );
+		$this->assertNull( $mto );
+	}
+
 	public function testCheckImageAreaFlagsHandledFile(): void {
 		$file = $this->gifFile();
 		$file->method( 'getHandler' )->willReturn( $this->gifHandler() );
@@ -191,7 +204,8 @@ class MediaWikiHooksTest extends MediaWikiIntegrationTestCase {
 			$services->get( 'Thumbro.OptionsResolver' ),
 			$services->get( 'Thumbro.EncodePipeline' ),
 			$services->get( 'Thumbro.VersionProviders' ),
-			$wrapper
+			$wrapper,
+			$services->get( 'Thumbro.BoxedShell' )
 		);
 	}
 

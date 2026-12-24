@@ -4,6 +4,7 @@ declare( strict_types=1 );
 namespace MediaWiki\Extension\Thumbro\Tests\Unit\Backend;
 
 use MediaWiki\Extension\Thumbro\Backend\BackendRequest;
+use MediaWiki\Extension\Thumbro\Backend\CommandPlan;
 use MediaWiki\Extension\Thumbro\Backend\CommandPlanRunner;
 use MediaWiki\Extension\Thumbro\Backend\EncodePipeline;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\EncodeInput;
@@ -13,12 +14,9 @@ use MediaWiki\Extension\Thumbro\Backend\Resize\Resizer;
 use MediaWiki\Extension\Thumbro\Image\AlphaDetector;
 use MediaWiki\Extension\Thumbro\Options\TransformOptions;
 use MediaWiki\Extension\Thumbro\Shell\ShellCommand;
-use MediaWiki\Extension\Thumbro\Shell\ShellCommandFactory;
-use MediaWiki\FileBackend\FSFile\TempFSFileFactory;
 use MediaWiki\FileRepo\File\File;
 use MediaWiki\Media\TransformationalImageHandler;
 use MediaWikiUnitTestCase;
-use Wikimedia\FileBackend\FSFile\TempFSFile;
 
 /**
  * Unit tests for the resize→encode coordinator, driven entirely by injected fakes (a fake
@@ -31,26 +29,16 @@ class EncodePipelineTest extends MediaWikiUnitTestCase {
 
 	private const int MAX_AREA = 1000;
 
-	private function factory(): ShellCommandFactory {
-		$tempFile = $this->createMock( TempFSFile::class );
-		$tempFile->method( 'getPath' )->willReturn( '/tmp/thumbro_test.gif' );
-		$tempFactory = $this->createMock( TempFSFileFactory::class );
-		$tempFactory->method( 'newTempFSFile' )->willReturn( $tempFile );
-		return new ShellCommandFactory( $tempFactory );
-	}
-
 	/**
 	 * @param array<string,Encoder> $encoders
 	 * @param AlphaDetector|null $alpha
 	 */
 	private function pipeline( array $encoders, ?AlphaDetector $alpha = null ): EncodePipeline {
-		$factory = $this->factory();
 		return new EncodePipeline(
 			$encoders,
-			$this->fakeResizer( $factory ),
+			$this->fakeResizer(),
 			new EncoderRouter(),
 			$alpha ?? $this->alphaDetector( false ),
-			$factory,
 			self::MAX_AREA,
 			$this->createMock( CommandPlanRunner::class )
 		);
@@ -97,19 +85,12 @@ class EncodePipelineTest extends MediaWikiUnitTestCase {
 		};
 	}
 
-	/** A fake Resizer that produces a real (resize) ShellCommand via the injected factory. */
-	private function fakeResizer( ShellCommandFactory $factory ): Resizer {
-		return new class( $factory ) implements Resizer {
-			public function __construct( private readonly ShellCommandFactory $factory ) {
-			}
-
+	private function fakeResizer(): Resizer {
+		return new class() implements Resizer {
 			public function planResize(
-				ShellCommandFactory $factory, string $srcPath, array $loadOptions,
-				string $physicalSize, string $intermediateFormat
+				string $source, array $loadOptions, string $physicalSize, string $output
 			): ShellCommand {
-				$cmd = $this->factory->create( 'libvips', '/usr/bin/vipsthumbnail', [ 'size' => $physicalSize ] );
-				$cmd->setIO( $srcPath, $intermediateFormat, ShellCommand::TEMP_OUTPUT );
-				return $cmd;
+				return new ShellCommand( '/usr/bin/vipsthumbnail', [ 'size' => $physicalSize ], $source, $output );
 			}
 		};
 	}
@@ -121,16 +102,14 @@ class EncodePipelineTest extends MediaWikiUnitTestCase {
 		bool $supportsAnimation,
 		bool $requiresResizedInput
 	): Encoder {
-		$factory = $this->factory();
-		return new class( $name, $available, $supportsAnimation, $requiresResizedInput, $factory ) implements Encoder {
+		return new class( $name, $available, $supportsAnimation, $requiresResizedInput ) implements Encoder {
 			public ?EncodeInput $received = null;
 
 			public function __construct(
 				private readonly string $encName,
 				private readonly bool $available,
 				private readonly bool $supportsAnim,
-				private readonly bool $requiresResized,
-				private readonly ShellCommandFactory $factory
+				private readonly bool $requiresResized
 			) {
 			}
 
@@ -158,17 +137,9 @@ class EncodePipelineTest extends MediaWikiUnitTestCase {
 				return $this->requiresResized ? 'gif' : null;
 			}
 
-			public function planEncode(
-				ShellCommandFactory $factory, EncodeInput $input, string $dstPath, array $options
-			): ShellCommand {
+			public function planEncode( EncodeInput $input, string $output, array $options ): ShellCommand {
 				$this->received = $input;
-				$cmd = $this->factory->create( 'libvips', '/usr/bin/enc', [] );
-				if ( $input->resizeCommand !== null ) {
-					$cmd->setIO( $input->resizeCommand, $dstPath );
-				} else {
-					$cmd->setIO( (string)$input->srcPath, $dstPath );
-				}
-				return $cmd;
+				return new ShellCommand( '/usr/bin/enc', [], $input->path, $output );
 			}
 		};
 	}
@@ -180,7 +151,7 @@ class EncodePipelineTest extends MediaWikiUnitTestCase {
 
 		$this->assertCount( 1, $plan->getCommands() );
 		$this->assertNotNull( $enc->received );
-		$this->assertSame( '/src.gif', $enc->received->srcPath, 'fused encoder reads from source' );
+		$this->assertSame( CommandPlan::SOURCE, $enc->received->path, 'fused encoder reads from source' );
 	}
 
 	public function testTwoStepEncoderProducesResizeThenEncode(): void {
@@ -194,11 +165,13 @@ class EncodePipelineTest extends MediaWikiUnitTestCase {
 		$commands = $plan->getCommands();
 		$this->assertCount( 2, $commands, 'resize + encode' );
 		$this->assertNotNull( $enc->received );
-		$this->assertNotNull( $enc->received->resizeCommand, 'encoder got an EncodeInput::fromResized' );
-		// The first command is the resize; the second consumes its temp output.
 		$this->assertSame(
-			$commands[0]->getOutput(),
-			$enc->received->resizeCommand->getOutput(),
+			[ '/usr/bin/vipsthumbnail', CommandPlan::SOURCE, '--size=84x84', '-o', 'resized.gif' ],
+			$commands[0]->toArgv()
+		);
+		$this->assertSame(
+			[ '/usr/bin/enc', 'resized.gif', '-o', CommandPlan::OUTPUT ],
+			$commands[1]->toArgv(),
 			'the encode step consumes the resize output'
 		);
 	}

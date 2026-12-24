@@ -4,7 +4,6 @@ declare( strict_types=1 );
 namespace MediaWiki\Extension\Thumbro\Backend\Resize;
 
 use MediaWiki\Extension\Thumbro\Shell\ShellCommand;
-use MediaWiki\Extension\Thumbro\Shell\ShellCommandFactory;
 
 /**
  * Resizes a source image to an intermediate file at the target physical size, for two-step
@@ -14,17 +13,15 @@ use MediaWiki\Extension\Thumbro\Shell\ShellCommandFactory;
  */
 interface Resizer {
 	/**
-	 * @param ShellCommandFactory $factory command factory
-	 * @param string $srcPath source image path
+	 * @param string $source name of the source image in the boxed command's working directory
 	 * @param array<string,string> $loadOptions load/resize options for the resize engine
 	 * @param string $physicalSize "WxH"
-	 * @param string $intermediateFormat output extension for the temp file (e.g. 'gif','png')
+	 * @param string $output name of the file to write there; its extension sets the format
 	 */
 	public function planResize(
-		ShellCommandFactory $factory,
-		string $srcPath,
+		string $source,
 		array $loadOptions,
 		string $physicalSize,
-		string $intermediateFormat
+		string $output
 	): ShellCommand;
 }

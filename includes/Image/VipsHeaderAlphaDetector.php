@@ -3,7 +3,7 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Image;
 
-use MediaWiki\Shell\Shell;
+use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
 
 /**
  * Alpha detection via libvips's vipsheader (which properly parses GIF transparency).
@@ -15,6 +15,7 @@ class VipsHeaderAlphaDetector implements AlphaDetector {
 
 	public function __construct(
 		private readonly string $vipsthumbnailCommand,
+		private readonly BoxedShell $shell,
 	) {
 	}
 
@@ -25,11 +26,14 @@ class VipsHeaderAlphaDetector implements AlphaDetector {
 	 *   on libvips.
 	 */
 	public function hasAlpha( string $srcPath ): bool {
+		if ( !is_file( $srcPath ) ) {
+			return false;
+		}
 		// vipsheader ships alongside vipsthumbnail, so look for it in the same directory.
 		// This handles a renamed or wrapped vipsthumbnail (where substituting the binary
 		// name in the path would not), as long as vipsheader is its sibling.
 		$vipsheader = dirname( $this->vipsthumbnailCommand ) . '/vipsheader';
-		if ( !is_executable( $vipsheader ) ) {
+		if ( !$this->shell->canRun( $vipsheader ) ) {
 			wfDebug( "[Extension:Thumbro] vipsheader not found next to {$this->vipsthumbnailCommand}; "
 				. 'treating the image as opaque.' );
 			return false;
@@ -37,9 +41,15 @@ class VipsHeaderAlphaDetector implements AlphaDetector {
 		// Every image reports a band count, so unlike the orientation probe this should not
 		// fail in practice — but when it does, it is handled here rather than by MediaWiki's
 		// global stderr logging, which would raise it to an ERROR on the exec channel (#104).
-		$result = Shell::command( [ $vipsheader, '-f', 'bands', $srcPath ] )
-			->logStderr( false )
-			->execute();
+		$result = $this->shell->execute(
+			$this->shell->createCommand( 'thumbro-vipsheader' )
+				->params( $vipsheader, '-f', 'bands', 'source' )
+				->inputFileFromFile( 'source', $srcPath )
+				->logStderr( false )
+		);
+		if ( $result === null ) {
+			return false;
+		}
 		// Logged whenever stderr is non-empty rather than only on a non-zero exit, matching the
 		// condition the suppressed ERROR was keyed on. {@see VipsHeaderOrientationDetector}.
 		$stderr = trim( $result->getStderr() );

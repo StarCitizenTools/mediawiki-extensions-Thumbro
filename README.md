@@ -115,6 +115,15 @@ Name | Description | Values | Default
 `$wgThumbroExposeTestPage` | Enable the Special:ThumbroTest comparison page | `true` / `false` | `false`
 `$wgThumbroTestExpiry` | Browser cache lifetime, in seconds, for images streamed to Special:ThumbroTest (never stored in shared caches) | integer | `3600`
 
+## Shellbox
+Thumbro supports [Shellbox](https://www.mediawiki.org/wiki/Shellbox), under the service name `thumbro`:
+```php
+$wgShellboxUrls['thumbro'] = 'http://shellbox.internal/shellbox';
+```
+The paths in `$wgThumbroLibraries` then refer to the Shellbox server. Set a tool it does not have to `''`.
+
+> ⚠️ If your wiki already sets `$wgShellboxUrls['default']`, Thumbro uses that server. Install the tools there, or opt out with `$wgShellboxUrls['thumbro'] = false;`.
+
 ## Comparing thumbnails
 Thumbro ships a special page for comparing thumbnails before and after Thumbro. Enable it with:
 ```php
@@ -132,6 +141,6 @@ Disabling a file format under `$wgThumbroOptions` does not work for this: the pa
 
 ## Requirements
 * [MediaWiki](https://www.mediawiki.org) 1.47.0 or later
-* **[libvips](https://www.libvips.org)** (8.14 or later; older versions may work but are untested) — required. Drives core thumbnail generation via the `vipsthumbnail` command.
+* **[libvips](https://www.libvips.org)** (8.14 or later; older versions may work but are untested) — required. Drives core thumbnail generation via the `vipsthumbnail` command. It must be built with cgif (Debian's package is), or thumbnails of transparent animated GIFs may fail.
 * **[libwebp](https://developers.google.com/speed/webp/docs/using)** (the `cwebp` and `gif2webp` tools; Debian/Ubuntu `webp` package) — recommended. `cwebp` encodes static WebP thumbnails more compactly than libvips; `gif2webp` encodes animated GIFs to compact animated WebP, far smaller than libvips for transparent animations. Without it, both fall back to libvips automatically.
 * [Imagick](https://github.com/Imagick/imagick) — optional. Powers the detailed comparison statistics on Special:ThumbroTest.

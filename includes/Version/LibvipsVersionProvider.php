@@ -3,23 +3,30 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Version;
 
-use MediaWiki\Shell\Shell;
+use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
 
 /**
  * Reports the libvips version via `vips -v`.
  */
 class LibvipsVersionProvider implements SoftwareVersionProvider {
 
+	public function __construct(
+		private readonly BoxedShell $shell,
+	) {
+	}
+
 	public function getLabel(): string {
 		return '[https://www.libvips.org libvips]';
 	}
 
 	public function getVersion(): ?string {
-		$result = Shell::command( [ 'vips', '-v' ] )
-			->includeStderr()
-			->execute();
+		$result = $this->shell->execute(
+			$this->shell->createCommand( 'thumbro-version' )
+				->params( 'vips', '-v' )
+				->includeStderr()
+		);
 
-		if ( $result->getExitCode() != 0 ) {
+		if ( $result === null || $result->getExitCode() !== 0 ) {
 			// Vips command is not avaliable, exit
 			return null;
 		}

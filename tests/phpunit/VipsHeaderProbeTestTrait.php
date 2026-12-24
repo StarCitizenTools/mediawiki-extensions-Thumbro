@@ -3,6 +3,7 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Tests;
 
+use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
 use Psr\Log\LogLevel;
 use TestLogger;
 
@@ -26,12 +27,16 @@ trait VipsHeaderProbeTestTrait {
 		return $path;
 	}
 
+	private function shell(): BoxedShell {
+		return $this->getServiceContainer()->get( 'Thumbro.BoxedShell' );
+	}
+
 	/**
 	 * Collect everything MediaWiki's shell layer logs on the 'exec' channel.
 	 *
 	 * CommandFactory takes its logger once, at service-construction time, but
 	 * MediaWikiIntegrationTestCase installs a fresh service container for every test and the
-	 * factory is lazy, so overriding the channel before the first Shell::command() call is
+	 * factory is lazy, so overriding the channel before the first use of {@see shell} is
 	 * enough. {@see assertExecLogHasNoErrors} fails loudly if that ever stops holding.
 	 */
 	private function captureExecLog(): TestLogger {

@@ -74,7 +74,13 @@ Integration tests (those needing MediaWiki services, e.g. media-handler tests th
 
 A transform is a **resize → encode** pipeline (`includes/Backend/`): libvips resizes; a
 pluggable **`Encoder`** writes the WebP. The `EncodePipeline` coordinator wires the two stages;
-`CommandPlanRunner` executes the planned commands.
+`CommandPlanRunner` executes the planned commands, together, as one boxed command.
+
+- **Running tools:** every external tool runs through `Shell/BoxedShell` (a Shellbox
+  `BoxedCommand` with Thumbro's sandbox flags), never `Shell::command()`. It may run on another
+  server (`$wgShellboxUrls['thumbro']`), so commands only see their declared input files, refer
+  to them by boxed name (`CommandPlan::SOURCE`/`OUTPUT`), and binaries are checked with
+  `BoxedShell::canRun()`, not `is_executable()`.
 
 - **Encoders** live under `includes/Backend/Encoder/` and implement `Encoder`, declaring their
   capabilities (`isAvailable`, `supportsAnimation`, `supportsAlpha`, `requiresResizedInput`,

@@ -3,8 +3,8 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Backend\Encoder;
 
+use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
 use MediaWiki\Extension\Thumbro\Shell\ShellCommand;
-use MediaWiki\Extension\Thumbro\Shell\ShellCommandFactory;
 
 /**
  * gif2webp (libwebp) encoder. Two-step: consumes the output of a prior vips resize (a GIF
@@ -16,6 +16,7 @@ class Gif2webpEncoder implements Encoder {
 
 	public function __construct(
 		private readonly string $command,
+		private readonly BoxedShell $shell,
 	) {
 	}
 
@@ -23,9 +24,9 @@ class Gif2webpEncoder implements Encoder {
 		return 'gif2webp';
 	}
 
-	/** Available only when the gif2webp binary is configured and executable (old libwebpAvailable). */
+	/** Available only when the gif2webp binary is configured and usable (old libwebpAvailable). */
 	public function isAvailable(): bool {
-		return $this->command !== '' && is_executable( $this->command );
+		return $this->shell->canRun( $this->command );
 	}
 
 	public function supportsAnimation(): bool {
@@ -44,11 +45,7 @@ class Gif2webpEncoder implements Encoder {
 		return 'gif';
 	}
 
-	public function planEncode(
-		ShellCommandFactory $factory, EncodeInput $input, string $dstPath, array $options
-	): ShellCommand {
-		$command = $factory->create( 'libwebp', $this->command, $options, 'libwebp' );
-		$command->setIO( $input->resizeCommand, $dstPath );
-		return $command;
+	public function planEncode( EncodeInput $input, string $output, array $options ): ShellCommand {
+		return new ShellCommand( $this->command, $options, $input->path, $output, 'libwebp' );
 	}
 }

@@ -8,6 +8,7 @@ use MediaWiki\Exception\PermissionsError;
 use MediaWiki\Extension\Thumbro\Backend\BackendRequest;
 use MediaWiki\Extension\Thumbro\Backend\EncodePipeline;
 use MediaWiki\Extension\Thumbro\Options\TransformOptionsResolver;
+use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
 use MediaWiki\FileBackend\FSFile\TempFSFileFactory;
 use MediaWiki\FileRepo\File\File;
 use MediaWiki\FileRepo\RepoGroup;
@@ -19,7 +20,6 @@ use MediaWiki\Media\MediaTransformOutput;
 use MediaWiki\Media\TransformationalImageHandler;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Output\StreamFile;
-use MediaWiki\Shell\Shell;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Status\Status;
 use MediaWiki\Title\Title;
@@ -43,6 +43,7 @@ class SpecialThumbroTest extends SpecialPage {
 		private readonly RepoGroup $repoGroup,
 		private readonly TempFSFileFactory $tempFactory,
 		private readonly UrlUtils $urlUtils,
+		private readonly BoxedShell $shell,
 	) {
 		parent::__construct( 'ThumbroTest' );
 	}
@@ -239,7 +240,7 @@ class SpecialThumbroTest extends SpecialPage {
 	private function isCurrentThumbnailFromThumbro( File $file ): bool {
 		$handler = $file->getHandler();
 		return $this->getConfig()->get( 'ThumbroEnabled' ) === true
-			&& !Shell::isDisabled()
+			&& $this->shell->isAvailable()
 			&& $handler instanceof TransformationalImageHandler
 			&& $this->optionsResolver->resolve( $handler, $file ) !== null;
 	}
