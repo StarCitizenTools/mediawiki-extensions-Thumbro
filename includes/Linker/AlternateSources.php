@@ -88,14 +88,29 @@ class AlternateSources {
 			] );
 			$url = $thumbnail && !$thumbnail->isError() ? (string)$thumbnail->getUrl() : '';
 			// At or above the source's size core serves the original file, which is not in $format.
-			if ( OutputFormat::fromPath( $url ) !== $format ) {
+			// The query is cut off here and not in fromPath(), which also takes file system paths,
+			// where "?" is an ordinary character.
+			if ( OutputFormat::fromPath( explode( '?', $url, 2 )[0] ) !== $format ) {
 				return null;
 			}
-			// Core versions the URLs it uses on file pages; keep that, so that a new upload shows.
-			$query = parse_url( $fallbackUrl, PHP_URL_QUERY );
-			$url .= is_string( $query ) ? "?$query" : '';
+			$url = self::withQueryOf( $fallbackUrl, $url );
 			$candidates[] = (string)$density === '1' ? $url : "$url {$density}x";
 		}
 		return implode( ', ', array_reverse( $candidates ) );
+	}
+
+	/**
+	 * Carry the fallback URL's query over: core versions the URLs it uses on file pages, so that
+	 * a new upload shows. With $wgTrackMediaRequestProvenance both URLs already have a query, and
+	 * the fallback's values win, as only that thumbnail knows what asked for it (utm_campaign).
+	 */
+	private static function withQueryOf( string $fallbackUrl, string $url ): string {
+		$query = parse_url( $fallbackUrl, PHP_URL_QUERY );
+		if ( !is_string( $query ) ) {
+			return $url;
+		}
+		[ $base, $ownQuery ] = explode( '?', $url, 2 ) + [ 1 => '' ];
+		$missing = array_diff_key( wfCgiToArray( $ownQuery ), wfCgiToArray( $query ) );
+		return wfAppendQuery( "$base?$query", $missing );
 	}
 }
