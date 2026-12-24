@@ -60,8 +60,8 @@ class AlternateFormatThumbnailTest extends MediaWikiIntegrationTestCase {
 		return $this->getServiceContainer()->getRepoGroup()->findFile( $name );
 	}
 
-	private function html( File $file, int $width ): string {
-		$params = [ 'width' => $width ];
+	private function html( File $file, int $width, array $params = [] ): string {
+		$params += [ 'width' => $width ];
 		$thumbnail = $file->transform( $params );
 		Linker::processResponsiveImages( $file, $thumbnail, $params );
 		return $thumbnail->toHtml( [] );
@@ -204,5 +204,77 @@ class AlternateFormatThumbnailTest extends MediaWikiIntegrationTestCase {
 
 		$this->assertMatchesRegularExpression( '#/200px-Photo\.jpg\.webp\?_=(\d+)"#', $html );
 		$this->assertMatchesRegularExpression( '#/avif-200px-Photo\.jpg\.avif\?_=(\d+)"#', $html );
+	}
+
+	/** @dataProvider provideRequestProvenance */
+	public function testAvifUrlsHaveTheSameQueryAsTheFallback(
+		bool $track, array $params, string $expectedQuery
+	): void {
+		$this->overrideConfigValues( [
+			MainConfigNames::TrackMediaRequestProvenance => $track,
+			MainConfigNames::ServerName => 'wiki.example',
+		] );
+		$this->enableAvif();
+		$file = $this->file( 'Photo.jpg' );
+		$query = str_replace( 'TIMESTAMP', $file->getTimestamp(), $expectedQuery );
+
+		$srcsets = $this->sourceSrcsets( $this->html( $file, 200, $params ) );
+
+		$this->assertCount( 2, $srcsets, 'AVIF and the fallback' );
+		$this->assertMatchesRegularExpression(
+			'#^\S+/avif-200px-Photo\.jpg\.avif' . preg_quote( $query, '#' )
+				. ', \S+/avif-400px-Photo\.jpg\.avif' . preg_quote( $query, '#' ) . ' 2x$#D',
+			$srcsets[0]
+		);
+		$this->assertSame(
+			$srcsets[1],
+			preg_replace( '#/avif-(\d+px-Photo\.jpg)\.avif#', '/$1.webp', $srcsets[0] ),
+			'only the thumbnail name differs from the fallback'
+		);
+	}
+
+	public static function provideRequestProvenance(): array {
+		$tracked = '?utm_source=wiki.example&utm_campaign=';
+		return [
+			'off' => [ false, [ 'requestProvenance' => 'parser' ], '' ],
+			'off, file page' => [ false, [ 'isFilePageThumb' => true ], '?_=TIMESTAMP' ],
+			'on' => [ true, [], $tracked . MW_ENTRY_POINT . '&utm_content=thumbnail' ],
+			'on, from the parser' => [
+				true, [ 'requestProvenance' => 'parser' ], $tracked . 'parser&utm_content=thumbnail'
+			],
+			'on, file page' => [
+				true, [ 'isFilePageThumb' => true ],
+				$tracked . MW_ENTRY_POINT . '&utm_content=thumbnail&_=TIMESTAMP'
+			],
+		];
+	}
+
+	/** A hook's candidate may lack the provenance that core gave the AVIF thumbnail. */
+	public function testQueryOfAHookCandidateIsAddedToTheProvenance(): void {
+		$this->overrideConfigValues( [
+			MainConfigNames::TrackMediaRequestProvenance => true,
+			MainConfigNames::ServerName => 'wiki.example',
+		] );
+		$this->enableAvif();
+		$this->setTemporaryHook(
+			'ThumbnailBeforeProduceHTML',
+			static function ( $thumbnail, &$attribs ) {
+				$attribs['srcset'] .= ', /x.webp?v=1 3x';
+			}
+		);
+
+		$srcsets = $this->sourceSrcsets( $this->html( $this->file( 'Photo.jpg' ), 100 ) );
+
+		$this->assertStringEndsWith(
+			'/avif-300px-Photo.jpg.avif?v=1&utm_source=wiki.example&utm_campaign=' . MW_ENTRY_POINT
+				. '&utm_content=thumbnail 3x',
+			$srcsets[0]
+		);
+	}
+
+	/** @return string[] The srcset of each source element, decoded */
+	private function sourceSrcsets( string $html ): array {
+		preg_match_all( '#<source srcset="([^"]*)"#', $html, $matches );
+		return array_map( 'html_entity_decode', $matches[1] );
 	}
 }

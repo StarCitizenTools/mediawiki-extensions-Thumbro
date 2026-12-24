@@ -7,6 +7,7 @@ use MediaWiki\Content\WikitextContent;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroPNGHandler;
 use MediaWiki\Extension\Thumbro\Tests\AvifSupportTestTrait;
+use MediaWiki\MainConfigNames;
 use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Tests\FileRepo\TestRepoTrait;
 use MediaWiki\Title\Title;
@@ -177,7 +178,9 @@ WIKITEXT;
 		$this->assertSame( $legacy, $parsoid );
 	}
 
-	public function testParsoidMatchesLegacyWithAPreferredFormat(): void {
+	/** @dataProvider provideTrackRequestProvenance */
+	public function testParsoidMatchesLegacyWithAPreferredFormat( bool $trackProvenance ): void {
+		$this->overrideConfigValue( MainConfigNames::TrackMediaRequestProvenance, $trackProvenance );
 		$this->enableAvif();
 		$this->installRepo();
 		$wikitext = <<<'WIKITEXT'
@@ -198,7 +201,17 @@ WIKITEXT;
 		$this->assertCount( 5, array_filter(
 			$legacy, static fn ( $i ) => ( $i['sources'][0]['type'] ?? null ) === 'image/avif'
 		), 'every image but the native-size one offers AVIF' );
+		foreach ( $legacy as $item ) {
+			$this->assertSame( $trackProvenance, str_contains( $item['src'], 'utm_campaign=parser' ) );
+		}
 		$this->assertSame( $legacy, $parsoid );
+	}
+
+	public static function provideTrackRequestProvenance(): array {
+		return [
+			'without request provenance' => [ false ],
+			'with request provenance ($wgTrackMediaRequestProvenance)' => [ true ],
+		];
 	}
 
 	/**
