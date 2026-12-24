@@ -70,7 +70,10 @@ Thumbro then adds the AVIF thumbnail as a `<source>` of the image's `<picture>`.
 AVIF thumbnails are usually smaller than WebP at similar quality, but take noticeably more CPU time to encode, especially at large sizes. Offering both formats also stores twice as many files. Before you enable AVIF:
 - libvips must be able to write it. On Debian-based systems, install `libheif-plugin-aomenc`. Without it Thumbro keeps using WebP and logs a warning. Thumbro remembers for up to an hour whether AVIF works, so a change may take that long to show.
 - Your web server must send `.avif` files as `image/avif`.
-- A [404 handler](https://www.mediawiki.org/wiki/Manual:Thumb_handler.php) is recommended, so that thumbnails are not encoded while a page is being parsed. With one, raise the `renderfile-nonstandard` limit in [`$wgRateLimits`](https://www.mediawiki.org/wiki/Manual:$wgRateLimits) to match `renderfile`: MediaWiki counts AVIF thumbnails offered next to WebP as non-standard and by default lets a visitor trigger only 70 new ones per 30 seconds. Images over the limit appear broken until the page is reloaded.
+- A [404 handler](https://www.mediawiki.org/wiki/Manual:Thumb_handler.php) is recommended. Without one, AVIF thumbnails are encoded while a page is being rendered, and with Parsoid MediaWiki also looks each one up in file storage whenever a page is not served from the output cache. With one, raise the `renderfile-nonstandard` limit in [`$wgRateLimits`](https://www.mediawiki.org/wiki/Manual:$wgRateLimits) to match `renderfile`: MediaWiki counts AVIF thumbnails offered next to WebP as non-standard and by default lets a visitor trigger only 70 new ones per 30 seconds. Images over the limit appear broken until the page is reloaded.
+- Wikis that share a file repository must use the same fallback format (the last one in the list), since each wiki links to the other's thumbnails by name.
+
+When you stop offering AVIF, or the server can no longer write it, cached pages still link to AVIF thumbnails, and those not made yet appear broken. Set [`$wgCacheEpoch`](https://www.mediawiki.org/wiki/Manual:$wgCacheEpoch) to the current time to renew the cached pages, and purge your CDN if you have one.
 
 ### `$wgThumbroOptions`
 Controls how each file type is thumbnailed as a **resize → encode** pipeline. The defaults are tuned per format, so most wikis never need to change this.
@@ -82,7 +85,7 @@ Key | Description
 `enabled` | Turn Thumbro on or off for this file type
 `minArea` / `maxArea` | Optional: only handle sources whose area (px²) is within range
 `resize` | The resize stage: `{ "options": { … } }` — libvips load/resize options
-`encode` | An ordered list of encoder choices. Each entry is `{ "encoder", "when"?, "options" }`. The first entry whose `when` capability guard the file satisfies is used; an entry with no `when` is the catch-all (put it last). Each encoder owns its own `options`.
+`encode` | An ordered list of encoder choices. Each entry is `{ "encoder", "when"?, "options" }`. The first entry whose `when` capability guard the file satisfies is used; an entry with no `when` is the catch-all (put it last). If no entry can make a WebP thumbnail that is needed, Thumbro uses `vips-webp` with libvips' default quality. Each encoder owns its own `options`.
 
 Encoders: `vips-webp` (libvips webpsave — also handles animation), `vips-avif` (libvips heifsave, static only — used when `$wgThumbroFormats` asks for AVIF), `cwebp` (libwebp, static only — more byte-efficient), `gif2webp` (libwebp, animated). `when` guards match the file's capabilities: `animated`, `alpha` (transparency), `underThreshold` (area ≤ `$wgThumbroMaxAnimatedArea`).
 

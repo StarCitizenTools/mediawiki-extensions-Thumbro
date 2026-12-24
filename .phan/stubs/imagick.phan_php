@@ -57,3 +57,6 @@ class Imagick {
 	public static function getVersion(): array {
 	}
 }
+
+class ImagickException extends Exception {
+}

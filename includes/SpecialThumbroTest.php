@@ -4,6 +4,7 @@ declare( strict_types=1 );
 namespace MediaWiki\Extension\Thumbro;
 
 use Imagick;
+use ImagickException;
 use MediaWiki\Exception\PermissionsError;
 use MediaWiki\Extension\Thumbro\Backend\BackendRequest;
 use MediaWiki\Extension\Thumbro\Backend\EncodePipeline;
@@ -340,7 +341,7 @@ class SpecialThumbroTest extends SpecialPage {
 	}
 
 	/**
-	 * Load an image from a local file, or return null if there is none
+	 * Load an image from a local file, or return null if there is none or ImageMagick cannot read it
 	 */
 	private function readLocalImage( string|false $path ): ?Imagick {
 		if ( !is_string( $path ) || !is_file( $path ) ) {
@@ -351,7 +352,13 @@ class SpecialThumbroTest extends SpecialPage {
 			return null;
 		}
 		$image = new Imagick();
-		$image->readImageBlob( $blob );
+		try {
+			$image->readImageBlob( $blob );
+		} catch ( ImagickException $e ) {
+			// Many ImageMagick builds have no AVIF support
+			wfDebug( __METHOD__ . ': ' . $e->getMessage() );
+			return null;
+		}
 		return $image;
 	}
 

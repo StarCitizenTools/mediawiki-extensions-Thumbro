@@ -292,4 +292,23 @@ class EncodePipelineTest extends MediaWikiUnitTestCase {
 
 		$this->assertTrue( $plan->isEmpty(), 'an empty available list yields the let-core-continue plan' );
 	}
+
+	/** @dataProvider provideListsWithoutWebp */
+	public function testWebpIsMadeWithoutAMatchingEntry( array $encodeList ): void {
+		$enc = $this->encoder( 'vips-webp', true, true, false );
+		$plan = $this->pipeline( [ 'vips-webp' => $enc ] )->plan( $this->request( $encodeList, false, 500 ) );
+
+		$this->assertFalse( $plan->isEmpty() );
+		$this->assertNotNull( $enc->received );
+	}
+
+	public static function provideListsWithoutWebp(): array {
+		return [
+			'no entry' => [ [] ],
+			'only another format' => [ [ [ 'encoder' => 'vips-avif' ] ] ],
+			'only a guard the file does not satisfy' => [
+				[ [ 'encoder' => 'vips-webp', 'when' => [ 'animated' => true ] ] ]
+			],
+		];
+	}
 }

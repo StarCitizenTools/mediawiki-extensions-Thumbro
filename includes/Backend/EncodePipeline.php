@@ -7,6 +7,7 @@ use MediaWiki\Extension\Thumbro\Backend\Encoder\EncodeInput;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\Encoder;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\EncoderRouter;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\FileTraits;
+use MediaWiki\Extension\Thumbro\Backend\Encoder\OutputFormat;
 use MediaWiki\Extension\Thumbro\Backend\Resize\Resizer;
 use MediaWiki\Extension\Thumbro\Image\AlphaDetector;
 use MediaWiki\Media\MediaTransformOutput;
@@ -19,6 +20,8 @@ use MediaWiki\Media\MediaTransformOutput;
  * commands (vips resize → encode) for an encode-only tool. {@see CommandPlanRunner} executes the plan.
  */
 class EncodePipeline {
+
+	private const array DEFAULT_WEBP_ENTRY = [ 'encoder' => 'vips-webp', 'options' => [ 'strip' => 'true' ] ];
 
 	/**
 	 * @param array<string,Encoder> $encoders Encoder name => encoder.
@@ -65,8 +68,13 @@ class EncodePipeline {
 		// whose tool is absent (reproduces the old libwebpAvailable fallback: a missing gif2webp
 		// lets the transparent-animation entry fall through to vips).
 		$format = $request->outputFormat();
+		$encodeList = $request->getOptions()->encodeList();
+		if ( $format === OutputFormat::Webp ) {
+			// Every type can be asked for WebP, also when its configured list has no entry for it.
+			$encodeList[] = self::DEFAULT_WEBP_ENTRY;
+		}
 		$available = array_values( array_filter(
-			$request->getOptions()->encodeList(),
+			$encodeList,
 			function ( array $entry ) use ( $format ): bool {
 				$encoder = $this->encoders[$entry['encoder']] ?? null;
 				return $encoder !== null

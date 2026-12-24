@@ -88,6 +88,17 @@ class AlternateFormatThumbnailTest extends MediaWikiIntegrationTestCase {
 		];
 	}
 
+	/** Core stores a bucket under its plain name, so it must not be made in the alternate format. */
+	public function testBucketsAreMadeInTheFallbackFormat(): void {
+		$this->enableAvif();
+		$file = $this->file( 'Photo.jpg' );
+		$params = $file->getHandler()->sanitizeParamsForBucketing(
+			[ 'width' => 200, AlternateFormats::PARAM => 'avif' ]
+		);
+
+		$this->assertSame( '200px-Photo.jpg.webp', $file->thumbName( $params ) );
+	}
+
 	/** @dataProvider provideInvalidThumbNames */
 	public function testThumbNameWithMismatchedFormatIsRejected( string $name ): void {
 		$this->enableAvif();

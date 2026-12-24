@@ -7,6 +7,7 @@ use Imagick;
 use ImagickPixel;
 use MediaWiki\Extension\Thumbro\SpecialThumbroTest;
 use MediaWikiUnitTestCase;
+use ReflectionClass;
 use ReflectionMethod;
 
 /**
@@ -124,5 +125,15 @@ class SpecialThumbroTestFirstFrameTest extends MediaWikiUnitTestCase {
 			[ 255, 255, 255 ] => 'white',
 			default => 'other',
 		};
+	}
+
+	public function testUnreadableImageIsTreatedAsMissing(): void {
+		$path = tempnam( sys_get_temp_dir(), 'thumbro' );
+		file_put_contents( $path, 'not an image' );
+		$special = ( new ReflectionClass( SpecialThumbroTest::class ) )->newInstanceWithoutConstructor();
+		$image = ( new ReflectionMethod( $special, 'readLocalImage' ) )->invoke( $special, $path );
+		unlink( $path );
+
+		$this->assertNull( $image );
 	}
 }

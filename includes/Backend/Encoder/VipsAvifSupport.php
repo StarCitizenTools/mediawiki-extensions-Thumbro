@@ -37,20 +37,22 @@ class VipsAvifSupport {
 		return $this->supported;
 	}
 
+	/** A probe that could not run says nothing about libvips, so it is not cached. */
 	private function fetch(): bool {
 		$key = $this->cache->makeKey( 'thumbro-avif-support', $this->command );
-		// Stored as a string: a cached false would look like a miss.
-		return $this->cache->getWithSetCallback( $key, self::TTL_SUPPORTED, function ( &$ttl ): string {
-			if ( $this->probe() ) {
-				return 'yes';
+		// Stored as a string, since the cache does not store false.
+		return $this->cache->getWithSetCallback( $key, self::TTL_SUPPORTED, function ( &$ttl ): string|false {
+			$supported = $this->probe();
+			if ( $supported === null ) {
+				return false;
 			}
-			$ttl = self::TTL_UNSUPPORTED;
-			return 'no';
+			$ttl = $supported ? self::TTL_SUPPORTED : self::TTL_UNSUPPORTED;
+			return $supported ? 'yes' : 'no';
 		} ) === 'yes';
 	}
 
-	/** Encode a tiny blank image and check that the result is AVIF. */
-	private function probe(): bool {
+	/** Encode a tiny blank image and check that the result is AVIF. Null if it could not be run. */
+	private function probe(): ?bool {
 		if ( !$this->shell->canRun( $this->command ) ) {
 			return false;
 		}
@@ -63,7 +65,7 @@ class VipsAvifSupport {
 				->logStderr( false )
 		);
 		if ( $result === null ) {
-			return false;
+			return null;
 		}
 		if ( $result->getExitCode() !== 0 ) {
 			wfDebug( '[Extension:Thumbro] libvips cannot write AVIF: ' . trim( $result->getStderr() ) );

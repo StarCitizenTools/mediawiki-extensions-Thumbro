@@ -63,14 +63,16 @@ class VipsAvifSupportTest extends MediaWikiIntegrationTestCase {
 		unlink( "$command.log" );
 	}
 
-	public function testUnreachableShellIsUnsupported(): void {
+	public function testUnreachableShellIsUnsupportedButNotRemembered(): void {
 		$shell = $this->createMock( BoxedShell::class );
 		$shell->method( 'canRun' )->willReturn( true );
 		$shell->method( 'createCommand' )
 			->willReturn( new BoxedCommand( $this->createMock( BoxedExecutor::class ) ) );
-		$shell->method( 'execute' )->willReturn( null );
+		$shell->expects( $this->exactly( 2 ) )->method( 'execute' )->willReturn( null );
 
-		$this->assertFalse( ( new VipsAvifSupport( '/vips', $shell, new HashBagOStuff() ) )->isSupported() );
+		$cache = new HashBagOStuff();
+		$this->assertFalse( ( new VipsAvifSupport( '/vips', $shell, $cache ) )->isSupported() );
+		$this->assertFalse( ( new VipsAvifSupport( '/vips', $shell, $cache ) )->isSupported(), 'asked again' );
 	}
 
 	public function testMissingBinaryIsUnsupported(): void {

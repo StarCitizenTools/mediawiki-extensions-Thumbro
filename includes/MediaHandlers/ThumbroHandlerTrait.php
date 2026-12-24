@@ -89,6 +89,19 @@ trait ThumbroHandlerTrait {
 	}
 
 	/**
+	 * Core names a bucket ($wgThumbnailBuckets) without the format, so it must be made in the
+	 * fallback format too.
+	 *
+	 * @inheritDoc
+	 */
+	public function sanitizeParamsForBucketing( $params ) {
+		// @phan-suppress-next-line PhanTraitParentReference parent provided by @require-extends
+		$params = parent::sanitizeParamsForBucketing( $params );
+		unset( $params[AlternateFormats::PARAM] );
+		return $params;
+	}
+
+	/**
 	 * @inheritDoc
 	 */
 	public function getThumbType( $ext, $mime, $params = null ) {
