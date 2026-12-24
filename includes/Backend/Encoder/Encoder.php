@@ -4,7 +4,6 @@ declare( strict_types=1 );
 namespace MediaWiki\Extension\Thumbro\Backend\Encoder;
 
 use MediaWiki\Extension\Thumbro\Shell\ShellCommand;
-use MediaWiki\Extension\Thumbro\Shell\ShellCommandFactory;
 
 /**
  * A WebP encoder. Each encoder owns its own option formatting and declares its capabilities so
@@ -31,15 +30,12 @@ interface Encoder {
 
 	/**
 	 * Build the encode command for the given {@see EncodeInput}: a fused encoder reads
-	 * srcPath/physicalSize/loadOptions; a two-step encoder reads the prior resize command.
+	 * path/physicalSize/loadOptions; a two-step encoder reads path, the resized intermediate.
 	 * $options is this encoder's own option bag.
 	 *
-	 * @param ShellCommandFactory $factory
 	 * @param EncodeInput $input
-	 * @param string $dstPath
+	 * @param string $output Name of the file to write in the boxed command's working directory
 	 * @param array<string,string> $options
 	 */
-	public function planEncode(
-		ShellCommandFactory $factory, EncodeInput $input, string $dstPath, array $options
-	): ShellCommand;
+	public function planEncode( EncodeInput $input, string $output, array $options ): ShellCommand;
 }

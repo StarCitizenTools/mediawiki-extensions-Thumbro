@@ -54,14 +54,14 @@ class VipsHeaderOrientationDetectorTest extends MediaWikiIntegrationTestCase {
 	public function testOrientedFileReportsItsExifOrientation(): void {
 		$vipsthumbnail = $this->bin( 'vipsthumbnail' );
 		$this->bin( 'vipsheader' );
-		$this->assertSame( 8, ( new VipsHeaderOrientationDetector( $vipsthumbnail ) )
+		$this->assertSame( 8, ( new VipsHeaderOrientationDetector( $vipsthumbnail, $this->shell() ) )
 			->getOrientation( self::DATA_DIR . '/oriented.webp' ) );
 	}
 
 	public function testFileWithoutOrientationFieldReportsNoRotation(): void {
 		$vipsthumbnail = $this->bin( 'vipsthumbnail' );
 		$this->bin( 'vipsheader' );
-		$this->assertSame( 1, ( new VipsHeaderOrientationDetector( $vipsthumbnail ) )
+		$this->assertSame( 1, ( new VipsHeaderOrientationDetector( $vipsthumbnail, $this->shell() ) )
 			->getOrientation( self::DATA_DIR . '/plain.png' ) );
 	}
 
@@ -76,7 +76,7 @@ class VipsHeaderOrientationDetectorTest extends MediaWikiIntegrationTestCase {
 		$this->bin( 'vipsheader' );
 		$logger = $this->captureExecLog();
 
-		( new VipsHeaderOrientationDetector( $vipsthumbnail ) )
+		( new VipsHeaderOrientationDetector( $vipsthumbnail, $this->shell() ) )
 			->getOrientation( self::DATA_DIR . '/plain.png' );
 
 		$this->assertExecLogHasNoErrors( $logger,
@@ -97,21 +97,19 @@ class VipsHeaderOrientationDetectorTest extends MediaWikiIntegrationTestCase {
 		);
 		$logger = $this->captureExecLog();
 
-		$this->assertSame( 6, ( new VipsHeaderOrientationDetector( $vipsthumbnail ) )
+		$this->assertSame( 6, ( new VipsHeaderOrientationDetector( $vipsthumbnail, $this->shell() ) )
 			->getOrientation( self::DATA_DIR . '/plain.png' ),
 			'a warning on stderr must not disturb the orientation parsed from stdout' );
 		$this->assertExecLogHasNoErrors( $logger,
 			'a warning from a probe that still succeeded is not an error either' );
 	}
 
-	public function testMissingSourceReturnsNoRotationAndLogsNoError(): void {
+	public function testMissingSourceReturnsNoRotation(): void {
 		$vipsthumbnail = $this->bin( 'vipsthumbnail' );
 		$this->bin( 'vipsheader' );
-		$logger = $this->captureExecLog();
 
-		$this->assertSame( 1, ( new VipsHeaderOrientationDetector( $vipsthumbnail ) )
+		$this->assertSame( 1, ( new VipsHeaderOrientationDetector( $vipsthumbnail, $this->shell() ) )
 			->getOrientation( '/nonexistent/thumbro-does-not-exist.png' ) );
-		$this->assertExecLogHasNoErrors( $logger );
 	}
 
 	/**
@@ -119,14 +117,16 @@ class VipsHeaderOrientationDetectorTest extends MediaWikiIntegrationTestCase {
 	 */
 	public function testOutOfRangeOrientationFallsBackToNoRotation(): void {
 		$vipsthumbnail = $this->stubVipsheader( "echo 9\nexit 0\n" );
-		$this->assertSame( 1, ( new VipsHeaderOrientationDetector( $vipsthumbnail ) )
+		$this->assertSame( 1, ( new VipsHeaderOrientationDetector( $vipsthumbnail, $this->shell() ) )
 			->getOrientation( self::DATA_DIR . '/plain.png' ) );
 	}
 
 	public function testVipsheaderMissingFromCommandDirReturnsNoRotation(): void {
 		// vipsheader is looked up as a sibling of the configured vips command; a command
 		// whose directory has no vipsheader can't be probed => safe 1.
-		$this->assertSame( 1, ( new VipsHeaderOrientationDetector( '/nonexistent-thumbro-dir/vipsthumbnail' ) )
+		$this->assertSame( 1, ( new VipsHeaderOrientationDetector(
+			'/nonexistent-thumbro-dir/vipsthumbnail', $this->shell()
+		) )
 			->getOrientation( self::DATA_DIR . '/plain.png' ) );
 	}
 }

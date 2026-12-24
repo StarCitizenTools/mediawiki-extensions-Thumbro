@@ -15,11 +15,12 @@ use MediaWiki\Extension\Thumbro\Image\VipsHeaderAlphaDetector;
 use MediaWiki\Extension\Thumbro\Image\VipsHeaderOrientationDetector;
 use MediaWiki\Extension\Thumbro\Options\TransformOptionsResolver;
 use MediaWiki\Extension\Thumbro\Parsoid\ParsoidPictureWrapper;
-use MediaWiki\Extension\Thumbro\Shell\ShellCommandFactory;
+use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
 use MediaWiki\Extension\Thumbro\Version\GdVersionProvider;
 use MediaWiki\Extension\Thumbro\Version\ImageMagickVersionProvider;
 use MediaWiki\Extension\Thumbro\Version\LibvipsVersionProvider;
 use MediaWiki\Extension\Thumbro\Version\LibwebpVersionProvider;
+use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MediaWikiServices;
 
 /**
@@ -28,27 +29,43 @@ use MediaWiki\MediaWikiServices;
  * so the transform pipeline can be unit-tested without the service container.
  */
 return [
-	'Thumbro.ShellCommandFactory' => static function ( MediaWikiServices $services ): ShellCommandFactory {
-		return new ShellCommandFactory( $services->getTempFSFileFactory() );
+	'Thumbro.BoxedShell' => static function ( MediaWikiServices $services ): BoxedShell {
+		return new BoxedShell(
+			$services->getShellCommandFactory(),
+			$services->getShellboxClientFactory(),
+			LoggerFactory::getInstance( 'Thumbro' ),
+			// LocalSettings.php, which holds the database password. False if it does not exist.
+			array_filter( [ realpath( MW_CONFIG_FILE ) ] )
+		);
 	},
 
 	'Thumbro.AlphaDetector' => static function ( MediaWikiServices $services ): VipsHeaderAlphaDetector {
 		$libraries = $services->getConfigFactory()->makeConfig( 'thumbro' )->get( 'ThumbroLibraries' );
-		return new VipsHeaderAlphaDetector( $libraries['libvips']['vipsthumbnail'] ?? '' );
+		return new VipsHeaderAlphaDetector(
+			$libraries['libvips']['vipsthumbnail'] ?? '',
+			$services->get( 'Thumbro.BoxedShell' )
+		);
 	},
 
 	'Thumbro.OrientationDetector' => static function ( MediaWikiServices $services ): VipsHeaderOrientationDetector {
 		$libraries = $services->getConfigFactory()->makeConfig( 'thumbro' )->get( 'ThumbroLibraries' );
-		return new VipsHeaderOrientationDetector( $libraries['libvips']['vipsthumbnail'] ?? '' );
+		return new VipsHeaderOrientationDetector(
+			$libraries['libvips']['vipsthumbnail'] ?? '',
+			$services->get( 'Thumbro.BoxedShell' )
+		);
 	},
 
 	'Thumbro.CommandPlanRunner' => static function ( MediaWikiServices $services ): CommandPlanRunner {
-		return new CommandPlanRunner( $services->get( 'Thumbro.ExifCommentWriter' ) );
+		return new CommandPlanRunner(
+			$services->get( 'Thumbro.BoxedShell' ),
+			$services->get( 'Thumbro.ExifCommentWriter' )
+		);
 	},
 
 	'Thumbro.ExifCommentWriter' => static function ( MediaWikiServices $services ): ExifCommentWriter {
 		return new ExifCommentWriter(
-			$services->getConfigFactory()->makeConfig( 'thumbro' )->get( 'Exiv2Command' )
+			$services->getConfigFactory()->makeConfig( 'thumbro' )->get( 'Exiv2Command' ),
+			$services->get( 'Thumbro.BoxedShell' )
 		);
 	},
 
@@ -58,10 +75,11 @@ return [
 	 */
 	'Thumbro.Encoders' => static function ( MediaWikiServices $services ): array {
 		$libraries = $services->getConfigFactory()->makeConfig( 'thumbro' )->get( 'ThumbroLibraries' );
+		$shell = $services->get( 'Thumbro.BoxedShell' );
 		return [
 			'vips-webp' => new VipsWebpEncoder( $libraries['libvips']['vipsthumbnail'] ?? '' ),
-			'gif2webp' => new Gif2webpEncoder( $libraries['libwebp']['gif2webp'] ?? '' ),
-			'cwebp' => new CwebpEncoder( $libraries['libwebp']['cwebp'] ?? '' ),
+			'gif2webp' => new Gif2webpEncoder( $libraries['libwebp']['gif2webp'] ?? '', $shell ),
+			'cwebp' => new CwebpEncoder( $libraries['libwebp']['cwebp'] ?? '', $shell ),
 		];
 	},
 
@@ -81,7 +99,6 @@ return [
 			$services->get( 'Thumbro.VipsResizer' ),
 			$services->get( 'Thumbro.EncoderRouter' ),
 			$services->get( 'Thumbro.AlphaDetector' ),
-			$services->get( 'Thumbro.ShellCommandFactory' ),
 			(int)$config->get( 'ThumbroMaxAnimatedArea' ),
 			$services->get( 'Thumbro.CommandPlanRunner' )
 		);
@@ -97,9 +114,10 @@ return [
 
 	'Thumbro.VersionProviders' => static function ( MediaWikiServices $services ): array {
 		$libraries = $services->getConfigFactory()->makeConfig( 'thumbro' )->get( 'ThumbroLibraries' );
+		$shell = $services->get( 'Thumbro.BoxedShell' );
 		return [
-			new LibvipsVersionProvider(),
-			new LibwebpVersionProvider( $libraries['libwebp']['gif2webp'] ?? '' ),
+			new LibvipsVersionProvider( $shell ),
+			new LibwebpVersionProvider( $libraries['libwebp']['gif2webp'] ?? '', $shell ),
 			new ImageMagickVersionProvider(),
 			new GdVersionProvider(),
 		];

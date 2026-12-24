@@ -5,7 +5,6 @@ namespace MediaWiki\Extension\Thumbro\Backend\Encoder;
 
 use MediaWiki\Extension\Thumbro\Backend\VipsOptionSuffix;
 use MediaWiki\Extension\Thumbro\Shell\ShellCommand;
-use MediaWiki\Extension\Thumbro\Shell\ShellCommandFactory;
 
 /**
  * libvips WebP encoder (vipsthumbnail). Fused: it resizes and encodes in a single command, so it
@@ -47,14 +46,12 @@ class VipsWebpEncoder implements Encoder {
 		return null;
 	}
 
-	public function planEncode(
-		ShellCommandFactory $factory, EncodeInput $input, string $dstPath, array $options
-	): ShellCommand {
-		$command = $factory->create( 'libvips', $this->command, [ 'size' => $input->physicalSize ] );
-		$command->setIO(
-			$input->srcPath . VipsOptionSuffix::make( $input->loadOptions ),
-			$dstPath . VipsOptionSuffix::make( $options )
+	public function planEncode( EncodeInput $input, string $output, array $options ): ShellCommand {
+		return new ShellCommand(
+			$this->command,
+			[ 'size' => (string)$input->physicalSize ],
+			$input->path . VipsOptionSuffix::make( $input->loadOptions ),
+			$output . VipsOptionSuffix::make( $options )
 		);
-		return $command;
 	}
 }

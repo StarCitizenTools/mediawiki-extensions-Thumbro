@@ -3,7 +3,7 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Image;
 
-use MediaWiki\Shell\Shell;
+use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
 
 /**
  * Orientation detection via libvips's vipsheader — the same engine vipsthumbnail uses to
@@ -16,6 +16,7 @@ class VipsHeaderOrientationDetector implements OrientationDetector {
 
 	public function __construct(
 		private readonly string $vipsthumbnailCommand,
+		private readonly BoxedShell $shell,
 	) {
 	}
 
@@ -25,14 +26,14 @@ class VipsHeaderOrientationDetector implements OrientationDetector {
 	 *   default that leaves reported dimensions untouched.
 	 */
 	public function getOrientation( string $srcPath ): int {
-		if ( Shell::isDisabled() ) {
+		if ( !is_file( $srcPath ) ) {
 			return 1;
 		}
 		// vipsheader ships alongside vipsthumbnail, so look for it in the same directory. This
 		// handles a renamed or wrapped vipsthumbnail (where substituting the binary name in the
 		// path would not), as long as vipsheader is its sibling.
 		$vipsheader = dirname( $this->vipsthumbnailCommand ) . '/vipsheader';
-		if ( !is_executable( $vipsheader ) ) {
+		if ( !$this->shell->canRun( $vipsheader ) ) {
 			wfDebug( "[Extension:Thumbro] vipsheader not found next to {$this->vipsthumbnailCommand}; "
 				. 'treating the image as unoriented.' );
 			return 1;
@@ -42,9 +43,15 @@ class VipsHeaderOrientationDetector implements OrientationDetector {
 		// probe's normal path, but MediaWiki turns stderr logging on for every shell command
 		// globally, which would report each of those as an ERROR on the exec channel. Opt out
 		// and keep the detail on the debug channel instead (#104).
-		$result = Shell::command( [ $vipsheader, '-f', 'orientation', $srcPath ] )
-			->logStderr( false )
-			->execute();
+		$result = $this->shell->execute(
+			$this->shell->createCommand( 'thumbro-vipsheader' )
+				->params( $vipsheader, '-f', 'orientation', 'source' )
+				->inputFileFromFile( 'source', $srcPath )
+				->logStderr( false )
+		);
+		if ( $result === null ) {
+			return 1;
+		}
 		// Logged whenever stderr is non-empty rather than only on a non-zero exit, because
 		// that is exactly the condition the suppressed ERROR was keyed on: a warning printed
 		// by a probe that still succeeded would otherwise now go unrecorded entirely.

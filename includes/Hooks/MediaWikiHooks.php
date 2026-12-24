@@ -11,6 +11,7 @@ use MediaWiki\Extension\Thumbro\Linker\CrawlerAnchorStripper;
 use MediaWiki\Extension\Thumbro\MediaHandlers;
 use MediaWiki\Extension\Thumbro\Options\TransformOptionsResolver;
 use MediaWiki\Extension\Thumbro\Parsoid\ParsoidPictureWrapper;
+use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
 use MediaWiki\Extension\Thumbro\Version\SoftwareVersionProvider;
 use MediaWiki\FileRepo\File\File;
 use MediaWiki\Linker\Hook\LinkerMakeExternalLinkHook;
@@ -21,7 +22,6 @@ use MediaWiki\Media\MediaTransformOutput;
 use MediaWiki\Media\TransformationalImageHandler;
 use MediaWiki\Parser\Hook\ParserOutputPostCacheTransformHook;
 use MediaWiki\Parser\ParserOutput;
-use MediaWiki\Shell\Shell;
 use MediaWiki\Specials\Hook\SoftwareInfoHook;
 
 class MediaWikiHooks implements
@@ -39,6 +39,7 @@ class MediaWikiHooks implements
 	 * @param EncodePipeline $encodePipeline
 	 * @param SoftwareVersionProvider[] $versionProviders
 	 * @param ParsoidPictureWrapper $pictureWrapper
+	 * @param BoxedShell $shell
 	 */
 	public function __construct(
 		ConfigFactory $configFactory,
@@ -46,6 +47,7 @@ class MediaWikiHooks implements
 		private readonly EncodePipeline $encodePipeline,
 		private readonly array $versionProviders,
 		private readonly ParsoidPictureWrapper $pictureWrapper,
+		private readonly BoxedShell $shell,
 	) {
 		$this->config = $configFactory->makeConfig( 'thumbro' );
 	}
@@ -74,7 +76,7 @@ class MediaWikiHooks implements
 	 * @return bool
 	 */
 	public function onBitmapHandlerTransform( $handler, $file, &$params, &$mto ) {
-		if ( Shell::isDisabled() ) {
+		if ( !$this->shell->isAvailable() ) {
 			return true;
 		}
 
@@ -174,7 +176,7 @@ class MediaWikiHooks implements
 	 * @param array &$software Array of wikitext and version numbers
 	 */
 	public function onSoftwareInfo( &$software ) {
-		if ( Shell::isDisabled() ) {
+		if ( !$this->shell->isAvailable() ) {
 			return;
 		}
 

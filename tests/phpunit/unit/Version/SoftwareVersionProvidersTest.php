@@ -3,6 +3,7 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Tests\Unit\Version;
 
+use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
 use MediaWiki\Extension\Thumbro\Version\GdVersionProvider;
 use MediaWiki\Extension\Thumbro\Version\ImageMagickVersionProvider;
 use MediaWiki\Extension\Thumbro\Version\LibvipsVersionProvider;
@@ -18,13 +19,14 @@ use MediaWikiUnitTestCase;
 class SoftwareVersionProvidersTest extends MediaWikiUnitTestCase {
 
 	public function testLabels(): void {
+		$shell = $this->createMock( BoxedShell::class );
 		$this->assertSame(
 			'[https://www.libvips.org libvips]',
-			( new LibvipsVersionProvider() )->getLabel()
+			( new LibvipsVersionProvider( $shell ) )->getLabel()
 		);
 		$this->assertSame(
 			'[https://developers.google.com/speed/webp libwebp]',
-			( new LibwebpVersionProvider( '/usr/bin/gif2webp' ) )->getLabel()
+			( new LibwebpVersionProvider( '/usr/bin/gif2webp', $shell ) )->getLabel()
 		);
 		$this->assertSame(
 			'[https://imagemagick.org ImageMagick]',
@@ -37,7 +39,10 @@ class SoftwareVersionProvidersTest extends MediaWikiUnitTestCase {
 	}
 
 	public function testLibwebpReturnsNullForUnconfiguredCommand(): void {
-		$this->assertNull( ( new LibwebpVersionProvider( '' ) )->getVersion() );
+		$shell = $this->createMock( BoxedShell::class );
+		$shell->method( 'canRun' )->willReturn( false );
+		$shell->expects( $this->never() )->method( 'execute' );
+		$this->assertNull( ( new LibwebpVersionProvider( '', $shell ) )->getVersion() );
 	}
 
 	/**

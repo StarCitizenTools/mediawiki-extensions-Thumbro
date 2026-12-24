@@ -5,8 +5,6 @@ namespace MediaWiki\Extension\Thumbro\Tests\Unit\Backend\Encoder;
 
 use MediaWiki\Extension\Thumbro\Backend\Encoder\EncodeInput;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\VipsWebpEncoder;
-use MediaWiki\Extension\Thumbro\Shell\ShellCommandFactory;
-use MediaWiki\FileBackend\FSFile\TempFSFileFactory;
 use MediaWikiUnitTestCase;
 
 /**
@@ -15,29 +13,25 @@ use MediaWikiUnitTestCase;
  */
 class VipsWebpEncoderTest extends MediaWikiUnitTestCase {
 
-	private function factory(): ShellCommandFactory {
-		return new ShellCommandFactory( $this->createMock( TempFSFileFactory::class ) );
-	}
-
 	public function testPlanEncodeWithLoadAndEncodeOptions(): void {
 		$enc = new VipsWebpEncoder( '/usr/bin/vipsthumbnail' );
-		$input = EncodeInput::fromSource( '/src.jpg', '250x166', [ 'n' => '-1' ] );
-		$cmd = $enc->planEncode( $this->factory(), $input, '/dst.webp', [ 'Q' => '80' ] );
+		$input = EncodeInput::fromSource( 'source', '250x166', [ 'n' => '-1' ] );
+		$cmd = $enc->planEncode( $input, 'thumbnail.webp', [ 'Q' => '80' ] );
 
 		$this->assertSame(
-			[ '/usr/bin/vipsthumbnail', '/src.jpg[n=-1]', '--size=250x166', '-o', '/dst.webp[Q=80]' ],
-			$cmd->buildCommandForTest()
+			[ '/usr/bin/vipsthumbnail', 'source[n=-1]', '--size=250x166', '-o', 'thumbnail.webp[Q=80]' ],
+			$cmd->toArgv()
 		);
 	}
 
 	public function testPlanEncodeWithNoOptions(): void {
 		$enc = new VipsWebpEncoder( '/usr/bin/vipsthumbnail' );
-		$input = EncodeInput::fromSource( '/src.jpg', '250x166', [] );
-		$cmd = $enc->planEncode( $this->factory(), $input, '/dst.webp', [] );
+		$input = EncodeInput::fromSource( 'source', '250x166', [] );
+		$cmd = $enc->planEncode( $input, 'thumbnail.webp', [] );
 
 		$this->assertSame(
-			[ '/usr/bin/vipsthumbnail', '/src.jpg', '--size=250x166', '-o', '/dst.webp' ],
-			$cmd->buildCommandForTest()
+			[ '/usr/bin/vipsthumbnail', 'source', '--size=250x166', '-o', 'thumbnail.webp' ],
+			$cmd->toArgv()
 		);
 	}
 

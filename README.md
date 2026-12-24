@@ -115,6 +115,18 @@ Name | Description | Values | Default
 `$wgThumbroExposeTestPage` | Enable the Special:ThumbroTest comparison page | `true` / `false` | `false`
 `$wgThumbroTestExpiry` | Browser cache lifetime, in seconds, for images streamed to Special:ThumbroTest (never stored in shared caches) | integer | `3600`
 
+## Sandboxing (optional)
+Thumbro runs image tools on files that users upload. To contain a malicious file, run the tools on a separate [Shellbox server](https://www.mediawiki.org/wiki/Shellbox#Server_setup) that has libvips and libwebp installed:
+```php
+$wgShellboxUrls['thumbro'] = 'http://shellbox.internal/shellbox';
+$wgShellboxSecretKey = '... your secret key ...';
+```
+The paths in `$wgThumbroLibraries` then refer to that server. Set a tool it does not have to `''`.
+
+Without a Shellbox server, MediaWiki uses [firejail](https://github.com/netblue30/firejail) if it is installed. Firejail usually gives no protection when the wiki itself runs in a container such as Docker.
+
+> ⚠️ If your wiki already sets `$wgShellboxUrls['default']`, Thumbro uses that server. Install the tools there, or opt out with `$wgShellboxUrls['thumbro'] = false;`.
+
 ## Comparing thumbnails
 Thumbro ships a special page for comparing thumbnails before and after Thumbro. Enable it with:
 ```php
@@ -132,6 +144,6 @@ Disabling a file format under `$wgThumbroOptions` does not work for this: the pa
 
 ## Requirements
 * [MediaWiki](https://www.mediawiki.org) 1.47.0 or later
-* **[libvips](https://www.libvips.org)** (8.14 or later; older versions may work but are untested) — required. Drives core thumbnail generation via the `vipsthumbnail` command.
+* **[libvips](https://www.libvips.org)** (8.14 or later; older versions may work but are untested) — required. Drives core thumbnail generation via the `vipsthumbnail` command. It must be built with cgif (Debian's package is), or thumbnails of transparent animated GIFs may fail.
 * **[libwebp](https://developers.google.com/speed/webp/docs/using)** (the `cwebp` and `gif2webp` tools; Debian/Ubuntu `webp` package) — recommended. `cwebp` encodes static WebP thumbnails more compactly than libvips; `gif2webp` encodes animated GIFs to compact animated WebP, far smaller than libvips for transparent animations. Without it, both fall back to libvips automatically.
 * [Imagick](https://github.com/Imagick/imagick) — optional. Powers the detailed comparison statistics on Special:ThumbroTest.

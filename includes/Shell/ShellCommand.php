@@ -3,90 +3,49 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Shell;
 
-use MediaWiki\FileBackend\FSFile\TempFSFileFactory;
-use MediaWiki\Shell\Shell;
-use Wikimedia\FileBackend\FSFile\TempFSFile;
-
 /**
- * Wrapper class around the shell command, useful to chain multiple commands
- * with intermediate files.
- *
- * Construct these through {@see ShellCommandFactory} so the temp-file factory is injected.
+ * One command of a {@see \MediaWiki\Extension\Thumbro\Backend\CommandPlan}. Its input and output
+ * are names of files in the working directory of the boxed command that the plan runs as,
+ * optionally followed by a vips "[key=value]" option suffix.
  */
-class ShellCommand {
-
-	/** Flag to indicate that the output file should be a temporary file */
-	public const bool TEMP_OUTPUT = true;
-
-	protected string $err;
-
-	protected string $output;
-
-	protected string $input;
-
-	/** Whether the output is a temp file, which its TempFSFile deletes along with this object */
-	protected bool $tempOutput;
+readonly class ShellCommand {
 
 	/**
-	 * @param TempFSFileFactory $tempFactory Factory for intermediate temp files.
-	 * @param string $name Human-readable backend label for debug logging.
 	 * @param string $command Binary to run.
 	 * @param array<string,string> $args Flags for the command.
+	 * @param string $input
+	 * @param string $output
 	 * @param string $style Argument flattening style: 'vips' or 'libwebp'.
 	 */
 	public function __construct(
-		private readonly TempFSFileFactory $tempFactory,
-		private readonly string $name,
-		private readonly string $command,
-		private readonly array $args,
-		private readonly string $style = 'vips',
+		private string $command,
+		private array $args,
+		private string $input,
+		private string $output,
+		private string $style = 'vips',
 	) {
 	}
 
+	/** @return string[] The command and its arguments, unescaped. */
+	public function toArgv(): array {
+		if ( $this->style === 'libwebp' ) {
+			// libwebp style (gif2webp, cwebp): <command> <flags...> <input> -o <output>
+			return [ $this->command, ...$this->makeArguments(), $this->input, '-o', $this->output ];
+		}
+		// vips: <command> <input> <--flags...> -o <output>
+		return [ $this->command, $this->input, ...$this->makeArguments(), '-o', $this->output ];
+	}
+
 	/**
-	 * Set the input and output file of this command
+	 * Flatten arguments according to the command's argument style.
 	 *
-	 * @param string|ShellCommand $input Input file name or an ShellCommand object to use the
-	 * output of that command
-	 * @param string $output Output file name or extension of the temporary file
-	 * @param bool $tempOutput Output to a temporary file
+	 * @return string[]
 	 */
-	public function setIO( $input, $output, $tempOutput = false ): void {
-		if ( $input instanceof ShellCommand ) {
-			$this->input = $input->getOutput();
-		} else {
-			$this->input = $input;
-		}
-		$this->tempOutput = $tempOutput;
-		if ( $tempOutput ) {
-			$tmpFile = $this->newTempFile( $output );
-			$tmpFile->bind( $this );
-			$this->output = $tmpFile->getPath();
-		} else {
-			$this->output = $output;
-		}
-	}
-
-	/**
-	 * Returns the output filename
-	 */
-	public function getOutput(): string {
-		return $this->output;
-	}
-
-	/**
-	 * Return the output of the command
-	 */
-	public function getErrorString(): string {
-		return $this->err;
-	}
-
-	/** Flatten arguments according to the command's argument style. */
-	private function makeArguments( array $args ): array {
+	private function makeArguments(): array {
 		$cmdArgs = [];
 		if ( $this->style === 'libwebp' ) {
 			// Single-dash flags; valued flags render as two tokens "-flag value".
-			foreach ( $args as $key => $value ) {
+			foreach ( $this->args as $key => $value ) {
 				$cmdArgs[] = "-$key";
 				if ( $value !== '' && $value !== null && $value !== true ) {
 					$cmdArgs[] = (string)$value;
@@ -95,7 +54,7 @@ class ShellCommand {
 			return $cmdArgs;
 		}
 		// vips style: "--key" or "--key=value".
-		foreach ( $args as $key => $value ) {
+		foreach ( $this->args as $key => $value ) {
 			$cmdArg = "--$key";
 			if ( $value ) {
 				$cmdArg .= "=$value";
@@ -103,63 +62,5 @@ class ShellCommand {
 			$cmdArgs[] = $cmdArg;
 		}
 		return $cmdArgs;
-	}
-
-	/** Constructs the command line array for executing the command. */
-	private function buildCommand(): array {
-		if ( $this->style === 'libwebp' ) {
-			// libwebp style (gif2webp, cwebp): <command> <flags...> <input> -o <output>
-			$cmd = array_merge( [ $this->command ], $this->makeArguments( $this->args ) );
-			$cmd[] = $this->input;
-			$cmd[] = '-o';
-			$cmd[] = $this->output;
-			return $cmd;
-		}
-		// vips: <command> <input> <--flags...> -o <output>
-		$cmd = [ $this->command, $this->input ];
-		$cmd = array_merge( $cmd, $this->makeArguments( $this->args ) );
-		$cmd[] = '-o';
-		$cmd[] = $this->output;
-		return $cmd;
-	}
-
-	/** @internal test-only accessor for buildCommand(). */
-	public function buildCommandForTest(): array {
-		return $this->buildCommand();
-	}
-
-	/**
-	 * Call the command and returns the return value.
-	 */
-	public function execute(): int {
-		$cmd = $this->buildCommand();
-
-		wfDebug( sprintf( '[Extension:Thumbro] Executing %s: "%s"',
-			$this->name,
-			implode( '" "', $cmd )
-		) );
-
-		$result = Shell::command( $cmd )
-			->environment( [ 'IM_CONCURRENCY' => '1' ] )
-			->limits( [ 'filesize' => 409600 ] )
-			->includeStderr()
-			->execute();
-
-		$this->err = $result->getStdout();
-		$retval = $result->getExitCode();
-
-		# Remove partial output, unless it is a temp file: those are deleted by their TempFSFile
-		if ( $retval != 0 && !$this->tempOutput && file_exists( $this->output ) ) {
-			unlink( $this->output );
-		}
-
-		return $retval;
-	}
-
-	/**
-	 * Generate a random, non-existent temporary file with a specified extension.
-	 */
-	private function newTempFile( string $extension ): TempFSFile {
-		return $this->tempFactory->newTempFSFile( 'thumbro_', $extension );
 	}
 }

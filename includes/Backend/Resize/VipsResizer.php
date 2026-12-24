@@ -5,10 +5,9 @@ namespace MediaWiki\Extension\Thumbro\Backend\Resize;
 
 use MediaWiki\Extension\Thumbro\Backend\VipsOptionSuffix;
 use MediaWiki\Extension\Thumbro\Shell\ShellCommand;
-use MediaWiki\Extension\Thumbro\Shell\ShellCommandFactory;
 
 /**
- * libvips resizer (vipsthumbnail). Produces a temp intermediate at the target size, mirroring the
+ * libvips resizer (vipsthumbnail). Produces an intermediate at the target size, mirroring the
  * resize half of the former LibwebpBackend::planLibwebpEncode byte-for-byte.
  */
 class VipsResizer implements Resizer {
@@ -19,18 +18,16 @@ class VipsResizer implements Resizer {
 	}
 
 	public function planResize(
-		ShellCommandFactory $factory,
-		string $srcPath,
+		string $source,
 		array $loadOptions,
 		string $physicalSize,
-		string $intermediateFormat
+		string $output
 	): ShellCommand {
-		$command = $factory->create( 'libvips', $this->command, [ 'size' => $physicalSize ] );
-		$command->setIO(
-			$srcPath . VipsOptionSuffix::make( $loadOptions ),
-			$intermediateFormat,
-			ShellCommand::TEMP_OUTPUT
+		return new ShellCommand(
+			$this->command,
+			[ 'size' => $physicalSize ],
+			$source . VipsOptionSuffix::make( $loadOptions ),
+			$output
 		);
-		return $command;
 	}
 }

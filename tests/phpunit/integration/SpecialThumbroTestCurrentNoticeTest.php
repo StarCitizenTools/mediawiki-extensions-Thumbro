@@ -92,8 +92,7 @@ class SpecialThumbroTestCurrentNoticeTest extends MediaWikiIntegrationTestCase {
 			$repoGroup,
 			$services->getTempFSFileFactory(),
 			$services->getUrlUtils(),
-			$services->getPermissionManager(),
-			$services->getGroupPermissionsLookup()
+			$services->get( 'Thumbro.BoxedShell' )
 		);
 
 		$context = new DerivativeContext( RequestContext::getMain() );
