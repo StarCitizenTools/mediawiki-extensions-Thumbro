@@ -54,7 +54,7 @@ class AlternateFormats {
 		// Transparency would need a probe of the source file, so it is left unknown here.
 		$traits = new FileTraits(
 			$handler->isAnimatedImage( $file ),
-			false,
+			null,
 			$handler->getImageArea( $file ) <= $this->maxAnimatedArea
 		);
 		return array_values( array_filter(
@@ -66,11 +66,9 @@ class AlternateFormats {
 	private function canEncode( OutputFormat $format, array $encodeList, FileTraits $traits ): bool {
 		foreach ( $encodeList as $entry ) {
 			$encoder = $this->encoders[$entry['encoder']] ?? null;
-			$when = $entry['when'] ?? [];
 			if (
 				$encoder?->outputFormat() === $format &&
-				!isset( $when['alpha'] ) &&
-				$traits->satisfies( $when ) &&
+				$traits->satisfies( $entry['when'] ?? [] ) &&
 				// Never trade an animated fallback for a still image.
 				( $encoder->supportsAnimation() || !( $traits->animated && $traits->underThreshold ) ) &&
 				$encoder->isAvailable()

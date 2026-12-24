@@ -73,13 +73,10 @@ class ThumbroThumbnailImage extends ThumbnailImage {
 		( new HookRunner( $hookContainer ) )
 			->onThumbnailBeforeProduceHTML( $this, $attribs, $linkAttribs );
 
-		// Offer the preferred formats first, then move srcset from img to source element
+		// Move srcset from img to source element, after those of the preferred formats
 		/** @var AlternateSources $alternateSources */
 		$alternateSources = $services->getService( 'Thumbro.AlternateSources' );
-		$sources = [
-			...$alternateSources->forThumbnail( $this ),
-			...PictureSource::initialSources( $this->url, $attribs['srcset'] ?? null ),
-		];
+		$sources = $alternateSources->sourcesFor( $this, $attribs['srcset'] ?? null );
 		unset( $attribs['srcset'] );
 		( new ThumbroHookRunner( $hookContainer ) )->onThumbroBeforeProduceHtml( $this, $sources );
 

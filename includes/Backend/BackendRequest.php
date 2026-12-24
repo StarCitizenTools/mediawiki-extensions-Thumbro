@@ -59,11 +59,11 @@ readonly class BackendRequest {
 
 	/**
 	 * The format to encode, read from the destination's extension: core named the thumbnail from
-	 * the handler's getThumbType(), so this is the format its URL promises. Null when a handler
-	 * that is not Thumbro's asked for another format (e.g. core's TIFF handler, for JPEG).
+	 * the handler's getThumbType(), so this is the format its URL promises. WebP when a handler that
+	 * is not Thumbro's named it for a format Thumbro does not write (e.g. core's TIFF handler, for JPEG).
 	 */
-	public function outputFormat(): ?OutputFormat {
-		return OutputFormat::fromPath( $this->dstPath() );
+	public function outputFormat(): OutputFormat {
+		return OutputFormat::fromPath( $this->dstPath() ) ?? OutputFormat::Webp;
 	}
 
 	public function dstUrl(): string {

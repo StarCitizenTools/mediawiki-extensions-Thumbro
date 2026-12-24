@@ -22,13 +22,28 @@ class AlternateSources {
 	}
 
 	/**
+	 * All sources a thumbnail starts with, before the ThumbroBeforeProduceHtml hook runs: the
+	 * preferred formats, then the fallback.
+	 *
+	 * @param ThumbroThumbnailImage $thumbnail The thumbnail in the fallback format
+	 * @param string|null $srcset The img's srcset, if any
+	 * @return array[] Source descriptors
+	 */
+	public function sourcesFor( ThumbroThumbnailImage $thumbnail, ?string $srcset ): array {
+		return [
+			...$this->forThumbnail( $thumbnail ),
+			...PictureSource::initialSources( (string)$thumbnail->getUrl(), $srcset ),
+		];
+	}
+
+	/**
 	 * Asks core for the same thumbnails in each format. With a 404 handler that only builds the
 	 * URLs; without one, thumbnails that do not exist yet are rendered, as the fallback was.
 	 *
 	 * @param ThumbroThumbnailImage $thumbnail The thumbnail in the fallback format
 	 * @return array[] Source descriptors, most preferred format first
 	 */
-	public function forThumbnail( ThumbroThumbnailImage $thumbnail ): array {
+	private function forThumbnail( ThumbroThumbnailImage $thumbnail ): array {
 		$file = $thumbnail->getFile();
 		$width = (int)$thumbnail->getWidth();
 		if ( !$file || $width <= 0 ) {
@@ -56,7 +71,9 @@ class AlternateSources {
 	 */
 	private function srcset( File $file, OutputFormat $format, int $width, array $fallbackUrls ): ?string {
 		$candidates = [];
-		foreach ( $fallbackUrls as $density => $fallbackUrl ) {
+		// Largest first: it is the one the source can be too small for, and without a 404 handler
+		// the others would be rendered for nothing.
+		foreach ( array_reverse( $fallbackUrls, true ) as $density => $fallbackUrl ) {
 			$thumbnail = $file->transform( [
 				'width' => (int)round( $width * (float)$density ),
 				AlternateFormats::PARAM => $format->value,
@@ -71,6 +88,6 @@ class AlternateSources {
 			$url .= is_string( $query ) ? "?$query" : '';
 			$candidates[] = (string)$density === '1' ? $url : "$url {$density}x";
 		}
-		return implode( ', ', $candidates );
+		return implode( ', ', array_reverse( $candidates ) );
 	}
 }

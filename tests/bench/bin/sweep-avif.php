@@ -81,9 +81,8 @@ foreach ( $fixtures as [ $file, $mime, $widths ] ) {
 		foreach ( $efforts as $effort ) {
 			foreach ( $qualities as $q ) {
 				$dst = "$dir/q{$q}_e$effort.avif";
-				$proc = Subprocess::run( [
-					$vips, $src, '--size', $w . 'x100000', '-o', $dst . "[strip=true,Q=$q,effort=$effort]"
-				] );
+				$suffix = ThumbroVips::makeOptions( [ 'strip' => 'true', 'Q' => $q, 'effort' => $effort ] );
+				$proc = Subprocess::run( [ $vips, $src, '--size', $w . 'x100000', '-o', $dst . $suffix ] );
 				if ( !$proc->ok() || !is_file( $dst ) ) {
 					fwrite( STDERR, "  Q=$q effort=$effort failed: {$proc->stderr}\n" );
 					continue;

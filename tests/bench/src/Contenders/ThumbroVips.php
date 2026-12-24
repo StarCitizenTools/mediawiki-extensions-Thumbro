@@ -72,18 +72,23 @@ class ThumbroVips implements Contender {
 		if ( $mime === 'image/webp' && $inSuffix === '' && self::isAnimated( $srcPath ) ) {
 			$inSuffix = '[n=-1]';
 		}
-		$in = $srcPath . $inSuffix;
-		$out = $dst . $outSuffix;
-		// Height bound large so width governs (matches MediaWiki width-based thumbs).
-		$cmd = [ $vips, $in, '--size', $targetWidth . 'x100000', '-o', $out ];
+		return self::runFused( $this->name(), $srcPath, $targetWidth, $dst, $inSuffix, $outSuffix );
+	}
 
-		$proc = Subprocess::run( $cmd );
+	/** Resize and encode in one vipsthumbnail call, which picks the format by $dst's extension. */
+	public static function runFused(
+		string $name, string $srcPath, int $targetWidth, string $dst, string $inSuffix, string $outSuffix
+	): Result {
+		// Height bound large so width governs (matches MediaWiki width-based thumbs).
+		$proc = Subprocess::run( [
+			ToolLocator::require( 'vipsthumbnail', 'libvips-tools' ),
+			$srcPath . $inSuffix, '--size', $targetWidth . 'x100000', '-o', $dst . $outSuffix
+		] );
 		if ( !$proc->ok() || !is_file( $dst ) ) {
-			return Result::unavailable( $this->name(), $srcPath, $targetWidth, 'vips failed: ' . $proc->stderr );
+			return Result::unavailable( $name, $srcPath, $targetWidth, 'vips failed: ' . $proc->stderr );
 		}
 		return new Result(
-			$this->name(), $srcPath, $targetWidth, $dst,
-			filesize( $dst ), $proc->wallMs, $proc->peakRssKb, true
+			$name, $srcPath, $targetWidth, $dst, filesize( $dst ), $proc->wallMs, $proc->peakRssKb, true
 		);
 	}
 
@@ -168,8 +173,8 @@ class ThumbroVips implements Contender {
 	 */
 	public static function optionsFor( string $mime, array $thumbroOptions ): array {
 		$input = $thumbroOptions[$mime]['resize']['options'] ?? [];
-		$output = self::vipsWebpOptions( $thumbroOptions[$mime] ?? [] )
-			?? self::vipsWebpOptions( $thumbroOptions['image/webp'] ?? [] )
+		$output = self::encoderOptions( $thumbroOptions[$mime] ?? [], 'vips-webp' )
+			?? self::encoderOptions( $thumbroOptions['image/webp'] ?? [], 'vips-webp' )
 			?? [];
 		return [ self::makeOptions( $input ), self::makeOptions( $output ) ];
 	}
@@ -202,24 +207,20 @@ class ThumbroVips implements Contender {
 	 * @return array<string,string>
 	 */
 	public static function cwebpOptionsFor( string $mime, array $thumbroOptions ): array {
-		foreach ( $thumbroOptions[$mime]['encode'] ?? [] as $entry ) {
-			if ( ( $entry['encoder'] ?? '' ) === 'cwebp' ) {
-				return $entry['options'] ?? [];
-			}
-		}
-		return [];
+		return self::encoderOptions( $thumbroOptions[$mime] ?? [], 'cwebp' ) ?? [];
 	}
 
 	/**
-	 * The `options` of the first `vips-webp` entry in a MIME block's encode list, or null if the
+	 * The `options` of an encoder's first entry in a MIME block's encode list, or null if the
 	 * block has no such entry.
 	 *
 	 * @param array<string,mixed> $block a single ThumbroOptions MIME block
+	 * @param string $encoder
 	 * @return array<string,mixed>|null
 	 */
-	private static function vipsWebpOptions( array $block ): ?array {
+	public static function encoderOptions( array $block, string $encoder ): ?array {
 		foreach ( $block['encode'] ?? [] as $entry ) {
-			if ( ( $entry['encoder'] ?? '' ) === 'vips-webp' ) {
+			if ( ( $entry['encoder'] ?? '' ) === $encoder ) {
 				return $entry['options'] ?? [];
 			}
 		}

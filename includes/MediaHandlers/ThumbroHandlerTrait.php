@@ -92,13 +92,9 @@ trait ThumbroHandlerTrait {
 	 * @inheritDoc
 	 */
 	public function getThumbType( $ext, $mime, $params = null ) {
-		$alternate = self::alternateFormat( $params ?? [] );
-		if ( $alternate !== null ) {
-			return [ $alternate->value, $alternate->mimeType() ];
-		}
 		/** @var OutputFormatResolver $resolver */
 		$resolver = MediaWikiServices::getInstance()->getService( 'Thumbro.OutputFormatResolver' );
-		$format = $resolver->fallbackFormat( $mime );
+		$format = self::alternateFormat( $params ?? [] ) ?? $resolver->fallbackFormat( $mime );
 		return [ $format->value, $format->mimeType() ];
 	}
 

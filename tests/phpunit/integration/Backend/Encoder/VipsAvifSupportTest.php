@@ -30,7 +30,7 @@ class VipsAvifSupportTest extends MediaWikiIntegrationTestCase {
 	}
 
 	private function support( string $command, HashBagOStuff $cache ): VipsAvifSupport {
-		return new VipsAvifSupport( $command, $this->getServiceContainer()->get( 'Thumbro.BoxedShell' ), $cache );
+		return new VipsAvifSupport( $command, $this->shell(), $cache );
 	}
 
 	/** @dataProvider provideCommands */

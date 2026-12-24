@@ -242,7 +242,7 @@ class EncodePipelineTest extends MediaWikiUnitTestCase {
 		return [
 			'webp skips the preceding avif entry' => [ '/dst.webp', 'test-webp' ],
 			'avif' => [ '/dst.avif', 'test-avif' ],
-			'a format Thumbro does not name is not filtered' => [ '/dst.jpg', 'test-avif' ],
+			'a format Thumbro does not write gets WebP' => [ '/dst.jpg', 'test-webp' ],
 		];
 	}
 

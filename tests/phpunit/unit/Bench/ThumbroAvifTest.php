@@ -20,14 +20,4 @@ class ThumbroAvifTest extends MediaWikiUnitTestCase {
 		$this->assertFalse( $contender->applies( 'image/png' ) );
 		$this->assertFalse( $contender->applies( 'image/gif' ) );
 	}
-
-	public function testAvifOptionsSkipsOtherEncoders(): void {
-		$block = [ 'encode' => [
-			[ 'encoder' => 'vips-webp', 'options' => [ 'Q' => '80' ] ],
-			[ 'encoder' => 'vips-avif', 'options' => [ 'Q' => '60', 'effort' => '4' ] ],
-		] ];
-
-		$this->assertSame( [ 'Q' => '60', 'effort' => '4' ], ThumbroAvif::avifOptions( $block ) );
-		$this->assertNull( ThumbroAvif::avifOptions( [ 'encode' => [ $block['encode'][0] ] ] ) );
-	}
 }

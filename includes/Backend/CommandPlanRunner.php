@@ -60,7 +60,7 @@ class CommandPlanRunner {
 
 	/** @return string|null What went wrong, or null if the thumbnail was written. */
 	private function execute( CommandPlan $plan, BackendRequest $request ): ?string {
-		$output = CommandPlan::outputFor( $request->dstPath() );
+		$output = CommandPlan::outputFor( $request->outputFormat() );
 		$command = $this->shell->createCommand( 'thumbro-transform' )
 			->unsafeParams( $plan->toCommandLine() )
 			->inputFileFromFile( CommandPlan::SOURCE, $request->srcPath() )

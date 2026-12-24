@@ -127,18 +127,16 @@ class ParsoidPictureWrapper {
 
 		// ThumbroBeforeProduceHtml takes the thumbnail being rendered. Parsoid has already
 		// rendered it, so rebuild an equivalent from the <img> rather than transforming the file
-		// again, which would cost a file-storage round trip per image on every view. Like a
-		// thumbnail deferred to the 404 handler under the legacy parser, it has no storage path.
+		// again, which would cost a file-storage round trip per image. (Preferred formats do cost
+		// that, unless there is a 404 handler.) Like a thumbnail deferred to the 404 handler under
+		// the legacy parser, it has no storage path.
 		$thumbnail = new ThumbroThumbnailImage( $file, $src, false, [
 			'width' => $width ?? 0,
 			'height' => $height ?? 0,
 		] );
 		$thumbnail->responsiveUrls = self::responsiveUrls( $srcset );
 
-		$sources = [
-			...$this->alternateSources->forThumbnail( $thumbnail ),
-			...PictureSource::initialSources( $src, $srcset ),
-		];
+		$sources = $this->alternateSources->sourcesFor( $thumbnail, $srcset );
 		( new ThumbroHookRunner( $this->hookContainer ) )->onThumbroBeforeProduceHtml( $thumbnail, $sources );
 
 		$picture = $doc->createElement( 'picture' );

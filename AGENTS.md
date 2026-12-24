@@ -88,23 +88,17 @@ pluggable **`Encoder`** writes the thumbnail. The `EncodePipeline` coordinator w
   `webpsave`; *fused* — resizes and encodes in one command) and `gif2webp` (libwebp;
   *encode-only* — consumes a vips-resized intermediate via the `VipsResizer` seam). A new encoder
   (e.g. cwebp) implements `Encoder` and is registered by name in `ServiceWiring`.
-- **Output format.** `wgThumbroFormats` maps an input MIME type (or `default`) to an ordered list
-  of formats, most preferred first; the last is the fallback, which the plain thumbnail URL has.
-  `OutputFormatResolver` reads it, and the handlers' `getThumbType()` names thumbnails from it.
-  Each encoder declares its `outputFormat`; the coordinator takes the wanted format from the
-  destination's extension and drops `encode` entries whose encoder writes another. AVIF
-  (`vips-avif`) is only usable when `VipsAvifSupport` finds libvips can write it (a cached trial
-  encode). Core names a thumbnail from the MIME type alone, so AVIF can only be the fallback for a
-  type whose `encode` list has a `when`-less AVIF entry (JPEG). Put AVIF entries after the WebP
-  ones: a destination in neither format takes the first match. A mistake here is logged, never thrown,
-  since thumbnails are named while pages render: an unusable preferred format is skipped, an
-  unusable fallback becomes WebP.
-- **Preferred formats** (those before the fallback) are offered as extra `<source>` elements. Their
-  thumbnails carry the `thumbroFormat` transform param, which `ThumbroHandlerTrait` puts in the name
-  (`avif-250px-Foo.jpg.avif`), because core validates a name's extension against the params in it.
-  `AlternateFormats` decides per file which formats are offered; the same check makes
-  `normaliseParams()` refuse any other request. Browsers do not fall back when a `<source>` fails to
-  load, so only offer what can be made.
+- **Output format** (rationale: `docs/encoding/README.md`). `wgThumbroFormats` maps an input MIME
+  type (or `default`) to an ordered list of formats, most preferred first; the last is the fallback,
+  which the plain thumbnail URL has. `OutputFormatResolver` reads it, and the handlers'
+  `getThumbType()` names thumbnails from it. The coordinator takes the wanted format from the
+  destination's extension (WebP if Thumbro does not write that one) and only uses encoders whose
+  `outputFormat` matches. Mistakes in this config are logged, never thrown, since thumbnails are named
+  while pages render. `vips-avif` is only available when `VipsAvifSupport` finds libvips can write it.
+- **Preferred formats** (those before the fallback) are offered as extra `<source>` elements.
+  `AlternateFormats` decides which ones a file gets, and `normaliseParams()` refuses any other. Browsers
+  do not fall back when a `<source>` fails to load, so only offer what can be made. Their names carry
+  the format (`avif-250px-Foo.jpg.avif`); see `ThumbroHandlerTrait`.
 - **Config is self-describing.** Each `wgThumbroOptions["<mime>"]` block declares `enabled`, a
   `resize` stage (`options` = vips load/resize opts), and an ordered `encode` list. Each entry
   names an `encoder`, its own `options` bag, and an optional `when` capability guard

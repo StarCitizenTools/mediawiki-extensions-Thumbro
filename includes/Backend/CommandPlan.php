@@ -3,6 +3,7 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Backend;
 
+use MediaWiki\Extension\Thumbro\Backend\Encoder\OutputFormat;
 use MediaWiki\Extension\Thumbro\Shell\ShellCommand;
 use Shellbox\Shellbox;
 
@@ -29,12 +30,10 @@ readonly class CommandPlan {
 	}
 
 	/**
-	 * Boxed name of the finished thumbnail. libvips picks the output format by the extension, so it
-	 * has the destination's, or the file's bytes would not match its name.
+	 * Boxed name of the finished thumbnail. libvips picks the output format by the extension.
 	 */
-	public static function outputFor( string $dstPath ): string {
-		$extension = strtolower( pathinfo( $dstPath, PATHINFO_EXTENSION ) );
-		return 'thumbnail.' . ( $extension === '' ? 'webp' : $extension );
+	public static function outputFor( OutputFormat $format ): string {
+		return "thumbnail.{$format->value}";
 	}
 
 	public static function empty(): self {

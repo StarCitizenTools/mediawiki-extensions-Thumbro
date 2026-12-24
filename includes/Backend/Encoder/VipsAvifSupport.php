@@ -39,13 +39,14 @@ class VipsAvifSupport {
 
 	private function fetch(): bool {
 		$key = $this->cache->makeKey( 'thumbro-avif-support', $this->command );
-		$cached = $this->cache->get( $key );
-		if ( $cached === false ) {
-			// Stored as a string: a cached false would look like a miss.
-			$cached = $this->probe() ? 'yes' : 'no';
-			$this->cache->set( $key, $cached, $cached === 'yes' ? self::TTL_SUPPORTED : self::TTL_UNSUPPORTED );
-		}
-		return $cached === 'yes';
+		// Stored as a string: a cached false would look like a miss.
+		return $this->cache->getWithSetCallback( $key, self::TTL_SUPPORTED, function ( &$ttl ): string {
+			if ( $this->probe() ) {
+				return 'yes';
+			}
+			$ttl = self::TTL_UNSUPPORTED;
+			return 'no';
+		} ) === 'yes';
 	}
 
 	/** Encode a tiny blank image and check that the result is AVIF. */

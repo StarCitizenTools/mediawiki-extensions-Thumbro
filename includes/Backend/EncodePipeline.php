@@ -63,15 +63,14 @@ class EncodePipeline {
 
 		// Drop encoders of another format, so the file's bytes always match its name, and encoders
 		// whose tool is absent (reproduces the old libwebpAvailable fallback: a missing gif2webp
-		// lets the transparent-animation entry fall through to vips). A destination in a format
-		// Thumbro does not name is not filtered: vips writes whatever the extension says.
+		// lets the transparent-animation entry fall through to vips).
 		$format = $request->outputFormat();
 		$available = array_values( array_filter(
 			$request->getOptions()->encodeList(),
 			function ( array $entry ) use ( $format ): bool {
 				$encoder = $this->encoders[$entry['encoder']] ?? null;
 				return $encoder !== null
-					&& ( $format === null || $encoder->outputFormat() === $format )
+					&& $encoder->outputFormat() === $format
 					&& $encoder->isAvailable();
 			}
 		) );
@@ -90,7 +89,7 @@ class EncodePipeline {
 			$loadOptions = [ 'n' => '-1' ] + $loadOptions;
 		}
 
-		$output = CommandPlan::outputFor( $request->dstPath() );
+		$output = CommandPlan::outputFor( $format );
 		if ( $encoder->requiresResizedInput() ) {
 			$resized = 'resized.' . $encoder->intermediateFormat();
 			$resize = $this->resizer->planResize(
