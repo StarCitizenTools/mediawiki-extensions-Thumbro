@@ -31,7 +31,7 @@ class AlternateSources {
 	 */
 	public function sourcesFor( ThumbroThumbnailImage $thumbnail, ?string $srcset ): array {
 		return [
-			...$this->forThumbnail( $thumbnail ),
+			...$this->forThumbnail( $thumbnail, $srcset ),
 			...PictureSource::initialSources( (string)$thumbnail->getUrl(), $srcset ),
 		];
 	}
@@ -41,16 +41,26 @@ class AlternateSources {
 	 * URLs; without one, thumbnails that do not exist yet are rendered, as the fallback was.
 	 *
 	 * @param ThumbroThumbnailImage $thumbnail The thumbnail in the fallback format
+	 * @param string|null $fallbackSrcset The srcset being rendered. Hooks can change it, so the
+	 *   densities to cover are read from it and not from the thumbnail.
 	 * @return array[] Source descriptors, most preferred format first
 	 */
-	private function forThumbnail( ThumbroThumbnailImage $thumbnail ): array {
+	private function forThumbnail( ThumbroThumbnailImage $thumbnail, ?string $fallbackSrcset ): array {
 		$file = $thumbnail->getFile();
 		$width = (int)$thumbnail->getWidth();
 		if ( !$file || $width <= 0 ) {
 			return [];
 		}
 
-		$fallbackUrls = [ '1' => (string)$thumbnail->getUrl() ] + $thumbnail->responsiveUrls;
+		// Widths ("300w") cannot be matched to a density
+		if ( preg_match( '/\s\d+w\s*(?:,|$)/', (string)$fallbackSrcset ) ) {
+			return [];
+		}
+
+		$fallbackUrls = [ '1' => (string)$thumbnail->getUrl() ] + PictureSource::responsiveUrls( $fallbackSrcset );
+		// Largest first: it is the one the source can be too small for, and without a 404 handler
+		// the others would be rendered for nothing.
+		krsort( $fallbackUrls, SORT_NUMERIC );
 		$sources = [];
 		foreach ( $this->alternateFormats->forFile( $file ) as $format ) {
 			$srcset = $this->srcset( $file, $format, $width, $fallbackUrls );
@@ -65,15 +75,13 @@ class AlternateSources {
 	 * @param File $file
 	 * @param OutputFormat $format
 	 * @param int $width Display width
-	 * @param array<string,string> $fallbackUrls Density => URL of the fallback thumbnail
+	 * @param array<string,string> $fallbackUrls Density => URL of the fallback thumbnail, largest first
 	 * @return string|null Null unless every density the fallback has can be offered: one that is
 	 *   missing here would make dense screens show a blurrier image than the fallback.
 	 */
 	private function srcset( File $file, OutputFormat $format, int $width, array $fallbackUrls ): ?string {
 		$candidates = [];
-		// Largest first: it is the one the source can be too small for, and without a 404 handler
-		// the others would be rendered for nothing.
-		foreach ( array_reverse( $fallbackUrls, true ) as $density => $fallbackUrl ) {
+		foreach ( $fallbackUrls as $density => $fallbackUrl ) {
 			$thumbnail = $file->transform( [
 				'width' => (int)round( $width * (float)$density ),
 				AlternateFormats::PARAM => $format->value,

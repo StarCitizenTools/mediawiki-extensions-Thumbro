@@ -134,7 +134,7 @@ class ParsoidPictureWrapper {
 			'width' => $width ?? 0,
 			'height' => $height ?? 0,
 		] );
-		$thumbnail->responsiveUrls = self::responsiveUrls( $srcset );
+		$thumbnail->responsiveUrls = PictureSource::responsiveUrls( $srcset );
 
 		$sources = $this->alternateSources->sourcesFor( $thumbnail, $srcset );
 		( new ThumbroHookRunner( $this->hookContainer ) )->onThumbroBeforeProduceHtml( $thumbnail, $sources );
@@ -168,25 +168,5 @@ class ParsoidPictureWrapper {
 	private static function intAttribute( Element $element, string $name ): ?int {
 		$value = DOMCompat::getAttribute( $element, $name );
 		return $value !== null && ctype_digit( $value ) ? (int)$value : null;
-	}
-
-	/**
-	 * The density => URL map a srcset describes, in the form of
-	 * MediaTransformOutput::$responsiveUrls. A thumbnail URL may contain commas (they are legal
-	 * in file names), so candidates are split on the comma after a density descriptor.
-	 *
-	 * @param string|null $srcset
-	 * @return array<string,string>
-	 */
-	private static function responsiveUrls( ?string $srcset ): array {
-		$urls = [];
-		if ( $srcset !== null && preg_match_all(
-			'/(\S+)\s+(\d+(?:\.\d+)?)x\s*(?:,|$)/', $srcset, $matches, PREG_SET_ORDER
-		) ) {
-			foreach ( $matches as [ , $url, $density ] ) {
-				$urls[$density] = $url;
-			}
-		}
-		return $urls;
 	}
 }

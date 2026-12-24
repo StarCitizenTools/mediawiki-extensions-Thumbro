@@ -169,6 +169,32 @@ class AlternateFormatThumbnailTest extends MediaWikiIntegrationTestCase {
 		$this->assertStringNotContainsString( 'avif', $html );
 	}
 
+	/** @dataProvider provideHookSrcsets */
+	public function testCoversTheSrcsetThatHooksLeave( string $added, int $width, ?string $expected ): void {
+		$this->enableAvif();
+		$this->setTemporaryHook(
+			'ThumbnailBeforeProduceHTML',
+			static function ( $thumbnail, &$attribs ) use ( $added ) {
+				$attribs['srcset'] .= ", $added";
+			}
+		);
+		$html = $this->html( $this->file( 'Photo.jpg' ), $width );
+
+		if ( $expected === null ) {
+			$this->assertStringNotContainsString( 'image/avif', $html );
+		} else {
+			$this->assertStringContainsString( $expected, $html );
+		}
+	}
+
+	public static function provideHookSrcsets(): array {
+		return [
+			'larger density' => [ '/x.webp 3x', 100, '/avif-300px-Photo.jpg.avif 3x" type="image/avif"' ],
+			'density the source is too small for' => [ '/x.webp 99x', 100, null ],
+			'width descriptor' => [ '/x.webp 300w', 100, null ],
+		];
+	}
+
 	public function testFilePageUrlsKeepTheirVersion(): void {
 		$this->enableAvif();
 		$html = $this->file( 'Photo.jpg' )
