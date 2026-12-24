@@ -27,6 +27,9 @@ class ThumbroAvif implements Contender {
 	}
 
 	public function run( string $srcPath, string $mime, int $targetWidth, string $destDir ): Result {
+		if ( !$this->isAvailable() ) {
+			return Result::unavailable( $this->name(), $srcPath, $targetWidth, 'vipsthumbnail not found' );
+		}
 		if ( ThumbroVips::isAnimated( $srcPath ) ) {
 			return Result::unavailable( $this->name(), $srcPath, $targetWidth, 'animations stay WebP' );
 		}
