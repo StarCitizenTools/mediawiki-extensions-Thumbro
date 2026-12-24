@@ -115,15 +115,12 @@ Name | Description | Values | Default
 `$wgThumbroExposeTestPage` | Enable the Special:ThumbroTest comparison page | `true` / `false` | `false`
 `$wgThumbroTestExpiry` | Browser cache lifetime, in seconds, for images streamed to Special:ThumbroTest (never stored in shared caches) | integer | `3600`
 
-## Sandboxing (optional)
-Thumbro runs image tools on files that users upload. To contain a malicious file, run the tools on a separate [Shellbox server](https://www.mediawiki.org/wiki/Shellbox#Server_setup) that has libvips and libwebp installed:
+## Shellbox
+Thumbro supports [Shellbox](https://www.mediawiki.org/wiki/Shellbox), under the service name `thumbro`:
 ```php
 $wgShellboxUrls['thumbro'] = 'http://shellbox.internal/shellbox';
-$wgShellboxSecretKey = '... your secret key ...';
 ```
-The paths in `$wgThumbroLibraries` then refer to that server. Set a tool it does not have to `''`.
-
-Without a Shellbox server, MediaWiki uses [firejail](https://github.com/netblue30/firejail) if it is installed. Firejail usually gives no protection when the wiki itself runs in a container such as Docker.
+The paths in `$wgThumbroLibraries` then refer to the Shellbox server. Set a tool it does not have to `''`.
 
 > ⚠️ If your wiki already sets `$wgShellboxUrls['default']`, Thumbro uses that server. Install the tools there, or opt out with `$wgShellboxUrls['thumbro'] = false;`.
 
