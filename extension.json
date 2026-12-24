@@ -175,6 +175,14 @@
 								"smart_subsample": "false",
 								"effort": "6"
 							}
+						},
+						{
+							"encoder": "vips-avif",
+							"options": {
+								"strip": "true",
+								"Q": "60",
+								"effort": "4"
+							}
 						}
 					]
 				},
@@ -224,6 +232,17 @@
 								"strip": "true",
 								"Q": "90",
 								"smart_subsample": "true"
+							}
+						},
+						{
+							"encoder": "vips-avif",
+							"when": {
+								"animated": false
+							},
+							"options": {
+								"strip": "true",
+								"Q": "60",
+								"effort": "4"
 							}
 						}
 					]

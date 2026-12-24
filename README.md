@@ -50,6 +50,26 @@ $wgThumbroLibraries = [
 ];
 ```
 
+### `$wgThumbroFormats`
+The formats thumbnails are made in, keyed by the file type of the source. Each value is an ordered list, most preferred first; the last one is the fallback, which every visitor must be able to view. `default` covers every type without its own list.
+
+Default:
+```php
+$wgThumbroFormats = [ 'default' => [ 'webp' ] ];
+```
+
+To make JPEG thumbnails AVIF instead of WebP:
+```php
+$wgThumbroFormats['image/jpeg'] = [ 'avif' ];
+```
+
+AVIF thumbnails are smaller, but take longer to encode, and older browsers cannot show them. Before you enable AVIF:
+- libvips must be able to write it. On Debian-based systems, install `libheif-plugin-aomenc`. Without it Thumbro keeps using WebP and logs a warning. Thumbro remembers for up to an hour whether AVIF works, so a change may take that long to show.
+- Your web server must send `.avif` files as `image/avif`.
+- A [404 handler](https://www.mediawiki.org/wiki/Manual:Thumb_handler.php) is recommended, so that thumbnails are not encoded while a page is being parsed.
+
+Only JPEG thumbnails can be AVIF for now. Other types keep using WebP. Listing `webp` after `avif` currently gives WebP only.
+
 ### `$wgThumbroOptions`
 Controls how each file type is thumbnailed as a **resize → encode** pipeline. The defaults are tuned per format, so most wikis never need to change this.
 
@@ -62,7 +82,7 @@ Key | Description
 `resize` | The resize stage: `{ "options": { … } }` — libvips load/resize options
 `encode` | An ordered list of encoder choices. Each entry is `{ "encoder", "when"?, "options" }`. The first entry whose `when` capability guard the file satisfies is used; an entry with no `when` is the catch-all (put it last). Each encoder owns its own `options`.
 
-Encoders: `vips-webp` (libvips webpsave — also handles animation), `cwebp` (libwebp, static only — more byte-efficient), `gif2webp` (libwebp, animated). `when` guards match the file's capabilities: `animated`, `alpha` (transparency), `underThreshold` (area ≤ `$wgThumbroMaxAnimatedArea`).
+Encoders: `vips-webp` (libvips webpsave — also handles animation), `vips-avif` (libvips heifsave, static only — used when `$wgThumbroFormats` asks for AVIF), `cwebp` (libwebp, static only — more byte-efficient), `gif2webp` (libwebp, animated). `when` guards match the file's capabilities: `animated`, `alpha` (transparency), `underThreshold` (area ≤ `$wgThumbroMaxAnimatedArea`).
 
 Default (abridged):
 ```php
@@ -77,13 +97,18 @@ $wgThumbroOptions = [
 			[ 'encoder' => 'cwebp', 'options' => [ 'q' => '80', 'm' => '6' ] ],
 			[ 'encoder' => 'vips-webp',
 			  'options' => [ 'strip' => 'true', 'Q' => '90', 'smart_subsample' => 'true' ] ],
+			[ 'encoder' => 'vips-avif', 'when' => [ 'animated' => false ],
+			  'options' => [ 'strip' => 'true', 'Q' => '60', 'effort' => '4' ] ],
 		],
 	],
 	'image/jpeg' => [
 		'enabled' => true,
 		'resize'  => [ 'options' => [] ],
-		'encode'  => [ [ 'encoder' => 'vips-webp',
-			'options' => [ 'strip' => 'true', 'Q' => '80', 'smart_subsample' => 'false', 'effort' => '6' ] ] ],
+		'encode'  => [
+			[ 'encoder' => 'vips-webp',
+			  'options' => [ 'strip' => 'true', 'Q' => '80', 'smart_subsample' => 'false', 'effort' => '6' ] ],
+			[ 'encoder' => 'vips-avif', 'options' => [ 'strip' => 'true', 'Q' => '60', 'effort' => '4' ] ],
+		],
 	],
 	'image/png' => [
 		'enabled' => true,

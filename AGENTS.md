@@ -92,8 +92,11 @@ pluggable **`Encoder`** writes the thumbnail. The `EncodePipeline` coordinator w
   of formats, most preferred first; the last is the fallback, which the plain thumbnail URL has.
   `OutputFormatResolver` reads it, and the handlers' `getThumbType()` names thumbnails from it.
   Each encoder declares its `outputFormat`; the coordinator takes the wanted format from the
-  destination's extension and drops `encode` entries whose encoder writes another. Only formats
-  with a registered encoder are usable (today: `webp`). A mistake here is logged, never thrown,
+  destination's extension and drops `encode` entries whose encoder writes another. AVIF
+  (`vips-avif`) is only usable when `VipsAvifSupport` finds libvips can write it (a cached trial
+  encode). Core names a thumbnail from the MIME type alone, so AVIF can only be the fallback for a
+  type whose `encode` list has a `when`-less AVIF entry (JPEG). Put AVIF entries after the WebP
+  ones: a destination in neither format takes the first match. A mistake here is logged, never thrown,
   since thumbnails are named while pages render: an unusable preferred format is skipped, an
   unusable fallback becomes WebP.
 - **Config is self-describing.** Each `wgThumbroOptions["<mime>"]` block declares `enabled`, a

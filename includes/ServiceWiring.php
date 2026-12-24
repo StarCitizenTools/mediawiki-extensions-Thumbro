@@ -8,6 +8,8 @@ use MediaWiki\Extension\Thumbro\Backend\EncodePipeline;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\CwebpEncoder;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\EncoderRouter;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\Gif2webpEncoder;
+use MediaWiki\Extension\Thumbro\Backend\Encoder\VipsAvifEncoder;
+use MediaWiki\Extension\Thumbro\Backend\Encoder\VipsAvifSupport;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\VipsWebpEncoder;
 use MediaWiki\Extension\Thumbro\Backend\Resize\VipsResizer;
 use MediaWiki\Extension\Thumbro\Image\ExifCommentWriter;
@@ -72,15 +74,21 @@ return [
 
 	/**
 	 * The available encoders, keyed by the name used in a MIME's `encode` list. Each carries its
-	 * own binary: vips-webp uses libvips; gif2webp and cwebp are the two libwebp tools.
+	 * own binary: vips-webp and vips-avif use libvips; gif2webp and cwebp are the two libwebp tools.
 	 */
 	'Thumbro.Encoders' => static function ( MediaWikiServices $services ): array {
 		$libraries = $services->getConfigFactory()->makeConfig( 'thumbro' )->get( 'ThumbroLibraries' );
 		$shell = $services->get( 'Thumbro.BoxedShell' );
+		$vipsthumbnail = $libraries['libvips']['vipsthumbnail'] ?? '';
 		return [
-			'vips-webp' => new VipsWebpEncoder( $libraries['libvips']['vipsthumbnail'] ?? '' ),
+			'vips-webp' => new VipsWebpEncoder( $vipsthumbnail ),
 			'gif2webp' => new Gif2webpEncoder( $libraries['libwebp']['gif2webp'] ?? '', $shell ),
 			'cwebp' => new CwebpEncoder( $libraries['libwebp']['cwebp'] ?? '', $shell ),
+			'vips-avif' => new VipsAvifEncoder( $vipsthumbnail, new VipsAvifSupport(
+				$vipsthumbnail,
+				$shell,
+				$services->getObjectCacheFactory()->getInstance( CACHE_ANYTHING )
+			) ),
 		];
 	},
 
