@@ -5,6 +5,7 @@ namespace MediaWiki\Extension\Thumbro\Tests\Unit\Backend\Encoder;
 
 use MediaWiki\Extension\Thumbro\Backend\Encoder\EncodeInput;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\Gif2webpEncoder;
+use MediaWiki\Extension\Thumbro\Backend\Encoder\OutputFormat;
 use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
 use MediaWikiUnitTestCase;
 
@@ -38,6 +39,7 @@ class Gif2webpEncoderTest extends MediaWikiUnitTestCase {
 		$enc = new Gif2webpEncoder( '/usr/bin/gif2webp', $this->shell() );
 
 		$this->assertSame( 'gif2webp', $enc->name() );
+		$this->assertSame( OutputFormat::Webp, $enc->outputFormat() );
 		$this->assertTrue( $enc->requiresResizedInput() );
 		$this->assertSame( 'gif', $enc->intermediateFormat() );
 		$this->assertTrue( $enc->supportsAnimation() );

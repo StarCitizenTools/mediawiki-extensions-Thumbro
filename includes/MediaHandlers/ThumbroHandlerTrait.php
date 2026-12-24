@@ -3,8 +3,10 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\MediaHandlers;
 
+use MediaWiki\Extension\Thumbro\Options\OutputFormatResolver;
 use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
 use MediaWiki\Media\TransformParameterError;
+use MediaWiki\MediaWikiServices;
 
 /**
  * @require-extends \MediaWiki\Media\TransformationalImageHandler
@@ -39,7 +41,10 @@ trait ThumbroHandlerTrait {
 	 * @inheritDoc
 	 */
 	public function getThumbType( $ext, $mime, $params = null ) {
-		return [ 'webp', 'image/webp' ];
+		/** @var OutputFormatResolver $resolver */
+		$resolver = MediaWikiServices::getInstance()->getService( 'Thumbro.OutputFormatResolver' );
+		$format = $resolver->fallbackFormat( $mime );
+		return [ $format->value, $format->mimeType() ];
 	}
 
 	/**

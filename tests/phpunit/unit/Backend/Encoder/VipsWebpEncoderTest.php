@@ -4,6 +4,7 @@ declare( strict_types=1 );
 namespace MediaWiki\Extension\Thumbro\Tests\Unit\Backend\Encoder;
 
 use MediaWiki\Extension\Thumbro\Backend\Encoder\EncodeInput;
+use MediaWiki\Extension\Thumbro\Backend\Encoder\OutputFormat;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\VipsWebpEncoder;
 use MediaWikiUnitTestCase;
 
@@ -39,6 +40,7 @@ class VipsWebpEncoderTest extends MediaWikiUnitTestCase {
 		$enc = new VipsWebpEncoder( '/usr/bin/vipsthumbnail' );
 
 		$this->assertSame( 'vips-webp', $enc->name() );
+		$this->assertSame( OutputFormat::Webp, $enc->outputFormat() );
 		$this->assertFalse( $enc->requiresResizedInput() );
 		$this->assertNull( $enc->intermediateFormat() );
 		$this->assertTrue( $enc->supportsAnimation() );

@@ -24,6 +24,10 @@ class Gif2webpEncoder implements Encoder {
 		return 'gif2webp';
 	}
 
+	public function outputFormat(): OutputFormat {
+		return OutputFormat::Webp;
+	}
+
 	/** Available only when the gif2webp binary is configured and usable (old libwebpAvailable). */
 	public function isAvailable(): bool {
 		return $this->shell->canRun( $this->command );

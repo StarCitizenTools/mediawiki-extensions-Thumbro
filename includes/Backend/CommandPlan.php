@@ -8,7 +8,7 @@ use Shellbox\Shellbox;
 
 /**
  * An ordered list of shell commands planned for one transform. They run together, in one boxed
- * command: the first reads SOURCE, the last writes OUTPUT, and any file passed between them
+ * command: the first reads SOURCE, the last writes outputFor(), and any file passed between them
  * stays in the box.
  *
  * The {@see EncodePipeline} is a pure planner: it builds a CommandPlan but never executes it.
@@ -20,15 +20,21 @@ readonly class CommandPlan {
 	/** Boxed name of the source image. Has no extension, as libvips detects the format itself. */
 	public const string SOURCE = 'source';
 
-	/** Boxed name of the finished thumbnail. libvips picks the output format by the extension. */
-	public const string OUTPUT = 'thumbnail.webp';
-
 	/**
 	 * @param ShellCommand[] $commands
 	 */
 	private function __construct(
 		private array $commands,
 	) {
+	}
+
+	/**
+	 * Boxed name of the finished thumbnail. libvips picks the output format by the extension, so it
+	 * has the destination's, or the file's bytes would not match its name.
+	 */
+	public static function outputFor( string $dstPath ): string {
+		$extension = strtolower( pathinfo( $dstPath, PATHINFO_EXTENSION ) );
+		return 'thumbnail.' . ( $extension === '' ? 'webp' : $extension );
 	}
 
 	public static function empty(): self {

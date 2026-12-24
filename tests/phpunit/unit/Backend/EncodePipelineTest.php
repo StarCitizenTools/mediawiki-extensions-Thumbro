@@ -10,6 +10,7 @@ use MediaWiki\Extension\Thumbro\Backend\EncodePipeline;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\EncodeInput;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\Encoder;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\EncoderRouter;
+use MediaWiki\Extension\Thumbro\Backend\Encoder\OutputFormat;
 use MediaWiki\Extension\Thumbro\Backend\Resize\Resizer;
 use MediaWiki\Extension\Thumbro\Image\AlphaDetector;
 use MediaWiki\Extension\Thumbro\Options\TransformOptions;
@@ -48,14 +49,15 @@ class EncodePipelineTest extends MediaWikiUnitTestCase {
 		array $encodeList,
 		bool $animated,
 		int $area,
-		array $resizeOptions = []
+		array $resizeOptions = [],
+		string $dstPath = '/dst.webp'
 	): BackendRequest {
 		$handler = $this->createMock( TransformationalImageHandler::class );
 		$handler->method( 'isAnimatedImage' )->willReturn( $animated );
 		$handler->method( 'getImageArea' )->willReturn( $area );
 		$params = [
 			'srcPath' => '/src.gif',
-			'dstPath' => '/dst.webp',
+			'dstPath' => $dstPath,
 			'dstUrl' => 'http://x/dst.webp',
 			'clientWidth' => 84,
 			'clientHeight' => 84,
@@ -100,21 +102,29 @@ class EncodePipelineTest extends MediaWikiUnitTestCase {
 		string $name,
 		bool $available,
 		bool $supportsAnimation,
-		bool $requiresResizedInput
+		bool $requiresResizedInput,
+		OutputFormat $format = OutputFormat::Webp
 	): Encoder {
-		return new class( $name, $available, $supportsAnimation, $requiresResizedInput ) implements Encoder {
+		return new class(
+			$name, $available, $supportsAnimation, $requiresResizedInput, $format
+		) implements Encoder {
 			public ?EncodeInput $received = null;
 
 			public function __construct(
 				private readonly string $encName,
 				private readonly bool $available,
 				private readonly bool $supportsAnim,
-				private readonly bool $requiresResized
+				private readonly bool $requiresResized,
+				private readonly OutputFormat $format
 			) {
 			}
 
 			public function name(): string {
 				return $this->encName;
+			}
+
+			public function outputFormat(): OutputFormat {
+				return $this->format;
 			}
 
 			public function isAvailable(): bool {
@@ -170,7 +180,7 @@ class EncodePipelineTest extends MediaWikiUnitTestCase {
 			$commands[0]->toArgv()
 		);
 		$this->assertSame(
-			[ '/usr/bin/enc', 'resized.gif', '-o', CommandPlan::OUTPUT ],
+			[ '/usr/bin/enc', 'resized.gif', '-o', 'thumbnail.webp' ],
 			$commands[1]->toArgv(),
 			'the encode step consumes the resize output'
 		);
@@ -211,6 +221,36 @@ class EncodePipelineTest extends MediaWikiUnitTestCase {
 		$this->assertNull( $gif2webp->received, 'unavailable encoder is never invoked' );
 		$this->assertNotNull( $vips->received, 'routing fell through to the available encoder' );
 		$this->assertCount( 1, $plan->getCommands() );
+	}
+
+	/** @dataProvider provideDestinations */
+	public function testOnlyEncodersOfTheDestinationFormatAreUsed( string $dstPath, string $expected ): void {
+		$encoders = [
+			'test-avif' => $this->encoder( 'test-avif', true, false, false, OutputFormat::Avif ),
+			'test-webp' => $this->encoder( 'test-webp', true, true, false ),
+		];
+		$this->pipeline( $encoders )->plan( $this->request(
+			[ [ 'encoder' => 'test-avif' ], [ 'encoder' => 'test-webp' ] ], false, 500, [], $dstPath
+		) );
+
+		foreach ( $encoders as $name => $encoder ) {
+			$this->assertSame( $name === $expected, $encoder->received !== null, $name );
+		}
+	}
+
+	public static function provideDestinations(): array {
+		return [
+			'webp skips the preceding avif entry' => [ '/dst.webp', 'test-webp' ],
+			'avif' => [ '/dst.avif', 'test-avif' ],
+			'a format Thumbro does not name is not filtered' => [ '/dst.jpg', 'test-avif' ],
+		];
+	}
+
+	public function testNoEncoderOfTheDestinationFormatReturnsEmptyPlan(): void {
+		$pipeline = $this->pipeline( [ 'vips-webp' => $this->encoder( 'vips-webp', true, true, false ) ] );
+		$plan = $pipeline->plan( $this->request( [ [ 'encoder' => 'vips-webp' ] ], false, 500, [], '/dst.avif' ) );
+
+		$this->assertTrue( $plan->isEmpty(), 'WebP is never written to a file named .avif' );
 	}
 
 	public function testAlphaProbeSkippedForStaticSource(): void {

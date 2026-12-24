@@ -73,13 +73,13 @@ Integration tests (those needing MediaWiki services, e.g. media-handler tests th
 ### Media handlers
 
 A transform is a **resize → encode** pipeline (`includes/Backend/`): libvips resizes; a
-pluggable **`Encoder`** writes the WebP. The `EncodePipeline` coordinator wires the two stages;
+pluggable **`Encoder`** writes the thumbnail. The `EncodePipeline` coordinator wires the two stages;
 `CommandPlanRunner` executes the planned commands, together, as one boxed command.
 
 - **Running tools:** every external tool runs through `Shell/BoxedShell` (a Shellbox
   `BoxedCommand` with Thumbro's sandbox flags), never `Shell::command()`. It may run on another
   server (`$wgShellboxUrls['thumbro']`), so commands only see their declared input files, refer
-  to them by boxed name (`CommandPlan::SOURCE`/`OUTPUT`), and binaries are checked with
+  to them by boxed name (`CommandPlan::SOURCE`/`outputFor()`), and binaries are checked with
   `BoxedShell::canRun()`, not `is_executable()`.
 
 - **Encoders** live under `includes/Backend/Encoder/` and implement `Encoder`, declaring their
@@ -88,6 +88,14 @@ pluggable **`Encoder`** writes the WebP. The `EncodePipeline` coordinator wires 
   `webpsave`; *fused* — resizes and encodes in one command) and `gif2webp` (libwebp;
   *encode-only* — consumes a vips-resized intermediate via the `VipsResizer` seam). A new encoder
   (e.g. cwebp) implements `Encoder` and is registered by name in `ServiceWiring`.
+- **Output format.** `wgThumbroFormats` maps an input MIME type (or `default`) to an ordered list
+  of formats, most preferred first; the last is the fallback, which the plain thumbnail URL has.
+  `OutputFormatResolver` reads it, and the handlers' `getThumbType()` names thumbnails from it.
+  Each encoder declares its `outputFormat`; the coordinator takes the wanted format from the
+  destination's extension and drops `encode` entries whose encoder writes another. Only formats
+  with a registered encoder are usable (today: `webp`). A mistake here is logged, never thrown,
+  since thumbnails are named while pages render: an unusable preferred format is skipped, an
+  unusable fallback becomes WebP.
 - **Config is self-describing.** Each `wgThumbroOptions["<mime>"]` block declares `enabled`, a
   `resize` stage (`options` = vips load/resize opts), and an ordered `encode` list. Each entry
   names an `encoder`, its own `options` bag, and an optional `when` capability guard

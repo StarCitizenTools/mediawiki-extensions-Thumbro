@@ -13,6 +13,7 @@ use MediaWiki\Extension\Thumbro\Backend\Resize\VipsResizer;
 use MediaWiki\Extension\Thumbro\Image\ExifCommentWriter;
 use MediaWiki\Extension\Thumbro\Image\VipsHeaderAlphaDetector;
 use MediaWiki\Extension\Thumbro\Image\VipsHeaderOrientationDetector;
+use MediaWiki\Extension\Thumbro\Options\OutputFormatResolver;
 use MediaWiki\Extension\Thumbro\Options\TransformOptionsResolver;
 use MediaWiki\Extension\Thumbro\Parsoid\ParsoidPictureWrapper;
 use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
@@ -106,6 +107,14 @@ return [
 
 	'Thumbro.OptionsResolver' => static function ( MediaWikiServices $services ): TransformOptionsResolver {
 		return new TransformOptionsResolver( $services->getConfigFactory()->makeConfig( 'thumbro' ) );
+	},
+
+	'Thumbro.OutputFormatResolver' => static function ( MediaWikiServices $services ): OutputFormatResolver {
+		return new OutputFormatResolver(
+			$services->getConfigFactory()->makeConfig( 'thumbro' ),
+			$services->get( 'Thumbro.Encoders' ),
+			LoggerFactory::getInstance( 'Thumbro' )
+		);
 	},
 
 	'Thumbro.ParsoidPictureWrapper' => static function ( MediaWikiServices $services ): ParsoidPictureWrapper {

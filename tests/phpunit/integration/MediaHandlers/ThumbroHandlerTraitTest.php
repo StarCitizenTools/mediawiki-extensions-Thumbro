@@ -3,6 +3,7 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Tests\Integration\MediaHandlers;
 
+use MediaWiki\Extension\Thumbro\MediaHandlers;
 use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroGIFHandler;
 use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroJpegHandler;
 use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroPNGHandler;
@@ -29,6 +30,24 @@ class ThumbroHandlerTraitTest extends MediaWikiIntegrationTestCase {
 		// For a non file-page thumbnail core returns the URL unchanged, so model that identity.
 		$file->method( 'modifyClientThumbUrl' )->willReturnArgument( 0 );
 		return $file;
+	}
+
+	public function testThumbTypeIsTheConfiguredFallbackFormat(): void {
+		foreach ( MediaHandlers::HANDLERS as $mime => $class ) {
+			$this->assertSame( [ 'webp', 'image/webp' ], ( new $class() )->getThumbType( 'ext', $mime ), $mime );
+		}
+	}
+
+	/** Core names thumbnails while rendering pages, so a config mistake must not throw here. */
+	public function testThumbTypeSurvivesAnUnusableFormat(): void {
+		$this->overrideConfigValue( 'ThumbroFormats', [
+			'default' => [ 'bogus', 'webp' ],
+			'image/jpeg' => [ 'bogus' ],
+		] );
+
+		$webp = [ 'webp', 'image/webp' ];
+		$this->assertSame( $webp, ( new ThumbroPNGHandler() )->getThumbType( 'png', 'image/png' ) );
+		$this->assertSame( $webp, ( new ThumbroJpegHandler() )->getThumbType( 'jpg', 'image/jpeg' ) );
 	}
 
 	/**

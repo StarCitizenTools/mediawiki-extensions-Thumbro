@@ -13,10 +13,10 @@ use MediaWiki\Media\MediaTransformOutput;
 
 /**
  * The resize→encode pipeline. Replaces the former BackendDispatcher + LibvipsBackend/LibwebpBackend:
- * it builds {@see FileTraits}, drops unavailable encoders, routes the encode list to one encoder
- * ({@see EncoderRouter}), derives frame loading, and assembles the {@see CommandPlan} — fused
- * (one vips command) for an encoder that resizes itself, or two commands (vips resize → encode)
- * for an encode-only tool. {@see CommandPlanRunner} executes the plan.
+ * it builds {@see FileTraits}, drops encoders of another format or without their tool, routes the
+ * encode list to one encoder ({@see EncoderRouter}), derives frame loading, and assembles the
+ * {@see CommandPlan} — fused (one vips command) for an encoder that resizes itself, or two
+ * commands (vips resize → encode) for an encode-only tool. {@see CommandPlanRunner} executes the plan.
  */
 class EncodePipeline {
 
@@ -61,11 +61,19 @@ class EncodePipeline {
 		$hasAlpha = $animated && $underThreshold && $this->alphaDetector->hasAlpha( $request->srcPath() );
 		$traits = new FileTraits( $animated, $hasAlpha, $underThreshold );
 
-		// Drop encoders whose tool is absent before routing (reproduces the old libwebpAvailable
-		// fallback: a missing gif2webp lets the transparent-animation entry fall through to vips).
+		// Drop encoders of another format, so the file's bytes always match its name, and encoders
+		// whose tool is absent (reproduces the old libwebpAvailable fallback: a missing gif2webp
+		// lets the transparent-animation entry fall through to vips). A destination in a format
+		// Thumbro does not name is not filtered: vips writes whatever the extension says.
+		$format = $request->outputFormat();
 		$available = array_values( array_filter(
 			$request->getOptions()->encodeList(),
-			fn ( array $entry ): bool => ( $this->encoders[$entry['encoder']] ?? null )?->isAvailable() === true
+			function ( array $entry ) use ( $format ): bool {
+				$encoder = $this->encoders[$entry['encoder']] ?? null;
+				return $encoder !== null
+					&& ( $format === null || $encoder->outputFormat() === $format )
+					&& $encoder->isAvailable();
+			}
 		) );
 		if ( $available === [] ) {
 			return CommandPlan::empty();
@@ -82,6 +90,7 @@ class EncodePipeline {
 			$loadOptions = [ 'n' => '-1' ] + $loadOptions;
 		}
 
+		$output = CommandPlan::outputFor( $request->dstPath() );
 		if ( $encoder->requiresResizedInput() ) {
 			$resized = 'resized.' . $encoder->intermediateFormat();
 			$resize = $this->resizer->planResize(
@@ -91,14 +100,14 @@ class EncodePipeline {
 				$resized
 			);
 			$encode = $encoder->planEncode(
-				EncodeInput::fromResized( $resized ), CommandPlan::OUTPUT, $choice->options
+				EncodeInput::fromResized( $resized ), $output, $choice->options
 			);
 			return CommandPlan::of( $resize, $encode );
 		}
 
 		$encode = $encoder->planEncode(
 			EncodeInput::fromSource( CommandPlan::SOURCE, $request->physicalSize(), $loadOptions ),
-			CommandPlan::OUTPUT,
+			$output,
 			$choice->options
 		);
 		return CommandPlan::of( $encode );

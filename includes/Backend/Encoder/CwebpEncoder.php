@@ -23,6 +23,10 @@ class CwebpEncoder implements Encoder {
 		return 'cwebp';
 	}
 
+	public function outputFormat(): OutputFormat {
+		return OutputFormat::Webp;
+	}
+
 	public function isAvailable(): bool {
 		return $this->shell->canRun( $this->command );
 	}

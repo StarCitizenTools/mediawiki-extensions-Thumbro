@@ -21,6 +21,10 @@ class VipsWebpEncoder implements Encoder {
 		return 'vips-webp';
 	}
 
+	public function outputFormat(): OutputFormat {
+		return OutputFormat::Webp;
+	}
+
 	/**
 	 * Always available: libvips is Thumbro's core scaler. It was never gated under the old
 	 * routing (only gif2webp was), so a transform that needs vips fails the same way it did

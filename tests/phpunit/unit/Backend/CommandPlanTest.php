@@ -18,6 +18,20 @@ class CommandPlanTest extends MediaWikiUnitTestCase {
 		$this->assertSame( [], $plan->getCommands() );
 	}
 
+	/** @dataProvider provideDestinations */
+	public function testOutputHasTheExtensionOfTheDestination( string $dstPath, string $expected ): void {
+		$this->assertSame( $expected, CommandPlan::outputFor( $dstPath ) );
+	}
+
+	public static function provideDestinations(): array {
+		return [
+			'webp' => [ '/tmp/transform_1.webp', 'thumbnail.webp' ],
+			'avif' => [ '/tmp/transform_1.avif', 'thumbnail.avif' ],
+			'other' => [ '/tmp/transform_1.JPG', 'thumbnail.jpg' ],
+			'none' => [ '/tmp/transform_1', 'thumbnail.webp' ],
+		];
+	}
+
 	public function testOfKeepsCommandsInOrder(): void {
 		$a = new ShellCommand( '/bin/a', [], 'source', 'mid.png' );
 		$b = new ShellCommand( '/bin/b', [], 'mid.png', 'out.webp', 'libwebp' );

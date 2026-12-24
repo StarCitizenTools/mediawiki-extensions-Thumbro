@@ -97,6 +97,13 @@
 		"ThumbroEnabled": {
 			"value": true
 		},
+		"ThumbroFormats": {
+			"value": {
+				"default": [
+					"webp"
+				]
+			}
+		},
 		"ThumbroLibraries": {
 			"value": {
 				"libvips": {
