@@ -6,10 +6,12 @@ namespace MediaWiki\Extension\Thumbro\Tests\Integration\MediaHandlers;
 use MediaWiki\Extension\Thumbro\Image\OrientationDetector;
 use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroPNGHandler;
 use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroWebPHandler;
+use MediaWiki\Extension\Thumbro\Tests\VipsHeaderProbeTestTrait;
 use MediaWiki\FileRepo\File\File;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Media\MediaHandlerState;
-use MediaWikiIntegrationTestCase;
+use MediaWiki\Media\MediaTransformError;
+use MediaWikiMediaTestCase;
 
 /**
  * vipsthumbnail auto-rotates every format from EXIF orientation, but core's WebPHandler and
@@ -22,7 +24,9 @@ use MediaWikiIntegrationTestCase;
  * @covers \MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroPNGHandler
  * @group Thumbro
  */
-class ThumbroExifOrientationTest extends MediaWikiIntegrationTestCase {
+class ThumbroExifOrientationTest extends MediaWikiMediaTestCase {
+
+	use VipsHeaderProbeTestTrait;
 
 	private const string DATA_DIR = __DIR__ . '/../../data';
 
@@ -32,27 +36,9 @@ class ThumbroExifOrientationTest extends MediaWikiIntegrationTestCase {
 		$this->overrideConfigValue( MainConfigNames::EnableAutoRotation, null );
 	}
 
-	/**
-	 * A WebP carrying EXIF Orientation 8 (raw 160x120) must report the auto-rotated 120x160 so it
-	 * matches what vipsthumbnail produces, and cache the 90° rotation for getRotation(). The
-	 * orientation is read from the metadata core already parsed — no libvips probe.
-	 */
-	public function testWebpOrientedSwapsDimensions(): void {
-		// WebP reads the orientation core parsed from the EXIF chunk, which core only does when
-		// $wgShowEXIF is on (default: the exif extension is loaded). Pin both so the test is
-		// deterministic, and skip where the extension is genuinely absent.
-		if ( !function_exists( 'exif_read_data' ) ) {
-			$this->markTestSkipped( 'WebP EXIF orientation requires the PHP exif extension.' );
-		}
-		$this->overrideConfigValue( MainConfigNames::ShowEXIF, true );
-
-		$handler = new ThumbroWebPHandler();
-		$info = $handler->getSizeAndMetadata( $this->createMock( MediaHandlerState::class ),
-			self::DATA_DIR . '/oriented.webp' );
-
-		$this->assertSame( 120, $info['width'], 'width/height must be swapped for a 90° orientation' );
-		$this->assertSame( 160, $info['height'] );
-		$this->assertSame( 90, $handler->getRotation( $this->fileWithMetadata( $info['metadata'] ) ) );
+	/** The files under test are made on the fly, in a directory of their own. */
+	protected function getFilePath(): string {
+		return $this->getNewTempDirectory();
 	}
 
 	/**
@@ -69,54 +55,6 @@ class ThumbroExifOrientationTest extends MediaWikiIntegrationTestCase {
 	}
 
 	/**
-	 * PNG orientation is not in core metadata, so the handler probes the injected
-	 * OrientationDetector. A 270° result (orientation 6) swaps the raw 200x100 to 100x200.
-	 */
-	public function testPngUsesOrientationDetector(): void {
-		$this->setService( 'Thumbro.OrientationDetector', $this->detectorReturning( 6 ) );
-
-		$handler = new ThumbroPNGHandler();
-		$info = $handler->getSizeAndMetadata( $this->createMock( MediaHandlerState::class ),
-			self::DATA_DIR . '/plain.png' );
-
-		$this->assertSame( 100, $info['width'] );
-		$this->assertSame( 200, $info['height'] );
-		$this->assertSame( 270, $handler->getRotation( $this->fileWithMetadata( $info['metadata'] ) ) );
-	}
-
-	/**
-	 * A 180° orientation (EXIF 3) rotates content but does not change the aspect ratio, so the
-	 * rotation must be cached for getRotation() while the reported dimensions stay put.
-	 */
-	public function testPng180DegreesCachesRotationWithoutSwap(): void {
-		$this->setService( 'Thumbro.OrientationDetector', $this->detectorReturning( 3 ) );
-
-		$handler = new ThumbroPNGHandler();
-		$info = $handler->getSizeAndMetadata( $this->createMock( MediaHandlerState::class ),
-			self::DATA_DIR . '/plain.png' );
-
-		$this->assertSame( 200, $info['width'], '180° must not swap width/height' );
-		$this->assertSame( 100, $info['height'] );
-		$this->assertSame( 180, $handler->getRotation( $this->fileWithMetadata( $info['metadata'] ) ) );
-	}
-
-	/**
-	 * An orientation the detector reports as upright (1) must leave dimensions untouched and add
-	 * no rotation to the metadata.
-	 */
-	public function testPngUprightIsUnchanged(): void {
-		$this->setService( 'Thumbro.OrientationDetector', $this->detectorReturning( 1 ) );
-
-		$handler = new ThumbroPNGHandler();
-		$info = $handler->getSizeAndMetadata( $this->createMock( MediaHandlerState::class ),
-			self::DATA_DIR . '/plain.png' );
-
-		$this->assertSame( 200, $info['width'] );
-		$this->assertSame( 100, $info['height'] );
-		$this->assertSame( 0, $handler->getRotation( $this->fileWithMetadata( $info['metadata'] ) ) );
-	}
-
-	/**
 	 * getRotation() must respect $wgEnableAutoRotation = false even when a rotation is cached,
 	 * mirroring ExifBitmapHandler.
 	 */
@@ -126,6 +64,140 @@ class ThumbroExifOrientationTest extends MediaWikiIntegrationTestCase {
 		$handler = new ThumbroWebPHandler();
 		$file = $this->fileWithMetadata( [ '_thumbro_exif_rotation' => 90 ] );
 		$this->assertSame( 0, $handler->getRotation( $file ) );
+	}
+
+	/**
+	 * Every EXIF orientation: the angle core uses for it (counterclockwise), and whether applying
+	 * it swaps width and height. 5 and 7 are mirrored as well as rotated, so they swap too.
+	 */
+	public static function provideOrientations(): array {
+		return [
+			'1 (upright)' => [ 1, 0, false ],
+			'2 (mirrored)' => [ 2, 0, false ],
+			'3 (rotated 180)' => [ 3, 180, false ],
+			'4 (flipped)' => [ 4, 0, false ],
+			'5 (mirrored and rotated 270)' => [ 5, 270, true ],
+			'6 (rotated 270)' => [ 6, 270, true ],
+			'7 (mirrored and rotated 90)' => [ 7, 90, true ],
+			'8 (rotated 90)' => [ 8, 90, true ],
+		];
+	}
+
+	/**
+	 * @dataProvider provideOrientations
+	 */
+	public function testPngOrientationMapping( int $orientation, int $rotation, bool $swapped ): void {
+		$this->setService( 'Thumbro.OrientationDetector', $this->detectorReturning( $orientation ) );
+
+		$handler = new ThumbroPNGHandler();
+		$info = $handler->getSizeAndMetadata( $this->createMock( MediaHandlerState::class ),
+			self::DATA_DIR . '/plain.png' );
+
+		$this->assertSame( $swapped ? [ 100, 200 ] : [ 200, 100 ], [ $info['width'], $info['height'] ] );
+		$this->assertSame( $rotation, $handler->getRotation( $this->fileWithMetadata( $info['metadata'] ) ) );
+	}
+
+	/**
+	 * @dataProvider provideOrientations
+	 */
+	public function testWebpOrientationMapping( int $orientation, int $rotation, bool $swapped ): void {
+		$this->requireExif();
+
+		$handler = new ThumbroWebPHandler();
+		$info = $handler->getSizeAndMetadata( $this->createMock( MediaHandlerState::class ),
+			$this->orientedWebp( $orientation ) );
+
+		$this->assertSame( $swapped ? [ 120, 160 ] : [ 160, 120 ], [ $info['width'], $info['height'] ] );
+		$this->assertSame( $rotation, $handler->getRotation( $this->fileWithMetadata( $info['metadata'] ) ) );
+	}
+
+	/**
+	 * The dimensions reported for a PNG must be those of the thumbnail real libvips writes.
+	 *
+	 * @dataProvider provideOrientations
+	 */
+	public function testPngThumbnailMatchesReportedDimensions(
+		int $orientation, int $rotation, bool $swapped
+	): void {
+		$this->assertThumbnailMatchesFile( $this->orientedPng( $orientation ), 'image/png',
+			$swapped ? [ 50, 100 ] : [ 50, 25 ] );
+	}
+
+	/**
+	 * The dimensions reported for a WebP must be those of the thumbnail real libvips writes.
+	 *
+	 * @dataProvider provideOrientations
+	 */
+	public function testWebpThumbnailMatchesReportedDimensions(
+		int $orientation, int $rotation, bool $swapped
+	): void {
+		$this->requireExif();
+		$this->assertThumbnailMatchesFile( $this->orientedWebp( $orientation ), 'image/webp',
+			$swapped ? [ 60, 80 ] : [ 60, 45 ] );
+	}
+
+	/**
+	 * Make a thumbnail through the whole pipeline, and compare its pixels with $expected and with
+	 * the dimensions MediaWiki puts in the page.
+	 *
+	 * @param string $path File in getFilePath()
+	 * @param string $mime
+	 * @param int[] $expected Width and height; the width is the one requested.
+	 */
+	private function assertThumbnailMatchesFile( string $path, string $mime, array $expected ): void {
+		$libraries = $this->getServiceContainer()->getConfigFactory()
+			->makeConfig( 'thumbro' )->get( 'ThumbroLibraries' );
+		$libraries['libvips']['vipsthumbnail'] = $this->bin( 'vipsthumbnail' );
+		$this->bin( 'vipsheader' );
+		$this->overrideConfigValue( 'ThumbroLibraries', $libraries );
+		// Let the requested width through as it is.
+		$this->overrideConfigValue( MainConfigNames::ThumbnailSteps, null );
+
+		$file = $this->dataFile( basename( $path ), $mime );
+		$dstPath = $this->getNewTempDirectory() . '/thumb.webp';
+		$thumb = $file->getHandler()->doTransform( $file, $dstPath, '/thumb.webp', [ 'width' => $expected[0] ] );
+
+		$this->assertNotInstanceOf( MediaTransformError::class, $thumb );
+		$this->assertFileExists( $dstPath );
+		$this->assertSame( $expected, array_slice( getimagesize( $dstPath ), 0, 2 ), 'thumbnail pixels' );
+		$this->assertSame( $expected, [ $thumb->getWidth(), $thumb->getHeight() ], 'reported dimensions' );
+	}
+
+	/** Core only reads a WebP's orientation with the exif extension and $wgShowEXIF. */
+	private function requireExif(): void {
+		if ( !function_exists( 'exif_read_data' ) ) {
+			$this->markTestSkipped( 'WebP EXIF orientation requires the PHP exif extension.' );
+		}
+		$this->overrideConfigValue( MainConfigNames::ShowEXIF, true );
+	}
+
+	/** plain.png (200x100) with an eXIf chunk holding only $orientation. */
+	private function orientedPng( int $orientation ): string {
+		$png = file_get_contents( self::DATA_DIR . '/plain.png' );
+		// Big-endian TIFF header, then one IFD with one entry: tag 0x0112, SHORT, count 1.
+		$exif = "MM\0\x2A" . pack( 'NnnnNnnN', 8, 1, 0x0112, 3, 1, $orientation, 0, 0 );
+		$chunk = pack( 'N', strlen( $exif ) ) . "eXIf$exif" . pack( 'N', crc32( "eXIf$exif" ) );
+		// The signature and IHDR take the first 33 bytes.
+		return $this->tempFile( 'png', substr( $png, 0, 33 ) . $chunk . substr( $png, 33 ) );
+	}
+
+	/** oriented.webp (160x120) with its orientation, 8, replaced by $orientation. */
+	private function orientedWebp( int $orientation ): string {
+		$tag = pack( 'nnN', 0x0112, 3, 1 );
+		$webp = str_replace(
+			$tag . pack( 'n', 8 ),
+			$tag . pack( 'n', $orientation ),
+			file_get_contents( self::DATA_DIR . '/oriented.webp' ),
+			$count
+		);
+		$this->assertSame( 1, $count, 'oriented.webp must hold one orientation tag' );
+		return $this->tempFile( 'webp', $webp );
+	}
+
+	private function tempFile( string $extension, string $content ): string {
+		$path = "$this->filePath/oriented.$extension";
+		file_put_contents( $path, $content );
+		return $path;
 	}
 
 	private function detectorReturning( int $orientation ): OrientationDetector {

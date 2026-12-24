@@ -12,8 +12,9 @@ class ThumbroPNGHandler extends PNGHandler {
 	use ThumbroExifOrientationTrait;
 
 	/**
-	 * Core's PNGHandler does not read the PNG eXIf chunk, so the orientation is not in metadata.
-	 * Probe libvips — the engine that will auto-rotate — so the answer matches the rendered output.
+	 * Core only reads the PNG eXIf chunk with PHP's exif extension and $wgShowEXIF, so the
+	 * orientation may not be in metadata. Probe libvips instead: it needs neither, and as the
+	 * engine that will auto-rotate, its answer matches the rendered output.
 	 * Runs only at upload/refreshImageMetadata (cached in img_metadata), never on the render path.
 	 *
 	 * @inheritDoc
