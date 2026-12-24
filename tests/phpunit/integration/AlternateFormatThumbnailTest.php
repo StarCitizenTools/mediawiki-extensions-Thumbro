@@ -4,6 +4,7 @@ declare( strict_types=1 );
 namespace MediaWiki\Extension\Thumbro\Tests\Integration;
 
 use MediaWiki\Context\RequestContext;
+use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroJpegHandler;
 use MediaWiki\Extension\Thumbro\Options\AlternateFormats;
 use MediaWiki\Extension\Thumbro\Tests\AvifSupportTestTrait;
 use MediaWiki\FileRepo\File\File;
@@ -76,14 +77,23 @@ class AlternateFormatThumbnailTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( $expected, $file->thumbName( $parsed ) );
 	}
 
+	/** The format prefix must combine with one that core adds itself. */
+	public function testLowQualityThumbNameRoundTrips(): void {
+		if ( !( new ThumbroJpegHandler() )->validateParam( 'quality', 'low' ) ) {
+			$this->markTestSkipped( 'MediaWiki 1.48 removed low-quality thumbnails (T439053)' );
+		}
+		$this->testThumbNameRoundTrips(
+			'Photo.jpg',
+			[ 'width' => 200, 'quality' => 'low', AlternateFormats::PARAM => 'avif' ],
+			'avif-qlow-200px-Photo.jpg.avif'
+		);
+	}
+
 	public static function provideThumbNames(): array {
 		$avif = [ AlternateFormats::PARAM => 'avif' ];
 		return [
 			'fallback' => [ 'Photo.jpg', [ 'width' => 200 ], '200px-Photo.jpg.webp' ],
 			'avif' => [ 'Photo.jpg', [ 'width' => 200 ] + $avif, 'avif-200px-Photo.jpg.avif' ],
-			'avif, low quality' => [
-				'Photo.jpg', [ 'width' => 200, 'quality' => 'low' ] + $avif, 'avif-qlow-200px-Photo.jpg.avif'
-			],
 			'avif of a webp' => [ 'Photo.webp', [ 'width' => 200 ] + $avif, 'avif-200px-Photo.webp.avif' ],
 		];
 	}
