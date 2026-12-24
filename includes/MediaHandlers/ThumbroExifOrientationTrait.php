@@ -7,16 +7,16 @@ namespace MediaWiki\Extension\Thumbro\MediaHandlers;
  * EXIF-orientation handling for the BitmapHandler-based handlers (WebP, PNG).
  *
  * Unlike JpegHandler/ExifBitmapHandler, core's WebPHandler and PNGHandler never translate an
- * EXIF Orientation tag into a width/height swap — WebP stashes it under a nested metadata key
- * and PNG does not read it at all. vipsthumbnail, however, auto-rotates every format from EXIF
- * by default, so without this an oriented WebP/PNG is resized against its raw (unswapped)
- * dimensions and served at the wrong aspect ratio: the issue #86 class of bug, but for formats
- * canRotate() cannot reach (they have no ExifBitmapHandler to consume a non-zero rotation).
+ * EXIF Orientation tag into a width/height swap — they only stash it under a nested metadata key,
+ * and only with PHP's exif extension and $wgShowEXIF. vipsthumbnail, however, auto-rotates every
+ * format from EXIF by default, so without this an oriented WebP/PNG is resized against its raw
+ * (unswapped) dimensions and served at the wrong aspect ratio: the issue #86 class of bug, but for
+ * formats canRotate() cannot reach (they have no ExifBitmapHandler to consume a non-zero rotation).
  *
  * We swap the reported dimensions for the 90°/270° cases and cache the applied angle so
  * getRotation() stays cheap (mustRender() calls it during parsing). Where the orientation comes
- * from is the implementing handler's business ({@see thumbroSourceOrientation}) — WebP already
- * has it in metadata; PNG must probe libvips. Both the swap and getRotation() are gated on
+ * from is the implementing handler's business ({@see thumbroSourceOrientation}) — WebP takes it
+ * from metadata; PNG probes libvips. Both the swap and getRotation() are gated on
  * autoRotateEnabled(), mirroring ExifBitmapHandler.
  *
  * Known limitation: vipsthumbnail auto-rotates unconditionally (it is a libvips setting, not a
@@ -73,13 +73,16 @@ trait ThumbroExifOrientationTrait {
 
 	/**
 	 * The rotation (degrees) libvips will auto-apply to the source, mapped from its EXIF
-	 * orientation. Mirrors ExifBitmapHandler's orientation-to-angle mapping.
+	 * orientation. The same mapping as ExifBitmapHandler::getRotationForExifFromOrientation().
+	 *
+	 * Orientations 5 and 7 are mirrored as well as rotated. The angle leaves the mirroring out,
+	 * but they swap width and height like 6 and 8 do.
 	 */
 	private function thumbroExifRotation( array $info, string $filename ): int {
 		return match ( $this->thumbroSourceOrientation( $info, $filename ) ) {
-			8 => 90,
+			7, 8 => 90,
 			3 => 180,
-			6 => 270,
+			5, 6 => 270,
 			default => 0,
 		};
 	}
@@ -87,12 +90,12 @@ trait ThumbroExifOrientationTrait {
 	/**
 	 * The source's EXIF orientation (1-8), for the metadata just computed by parent.
 	 *
-	 * How this is obtained differs by format and must NOT be inferred from metadata shape: a plain
-	 * WebP with no EXIF and a PNG both lack the nested key, yet only WebP's core class actually
-	 * parses orientation. So each handler declares its own source — WebP reads the value core
-	 * already extracted (free); PNG, which core never parses, probes libvips (one short-lived
-	 * vipsheader process, run only here at upload/refreshImageMetadata and cached in img_metadata,
-	 * so the thumbnail and page-view paths never reach it).
+	 * How this is obtained differs by format and must NOT be inferred from metadata shape: the
+	 * nested key is missing both when a file has no EXIF and when core could not read it. So each
+	 * handler declares its own source — WebP reads the value core already extracted (free); PNG
+	 * probes libvips (one short-lived vipsheader process, run only here at
+	 * upload/refreshImageMetadata and cached in img_metadata, so the thumbnail and page-view paths
+	 * never reach it).
 	 *
 	 * @param array $info The size+metadata array returned by parent::getSizeAndMetadata().
 	 * @param string $filename Local source path.
