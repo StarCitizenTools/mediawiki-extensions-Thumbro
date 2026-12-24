@@ -3,13 +3,15 @@
 # `export-ignore`, so none of the development-only files below ship to users.
 #
 # Kept in the archive (production): includes/, modules/, i18n/, extension.json,
-# Thumbro.alias.php, composer.json, README.md, CHANGELOG.md, COPYING.
+# Thumbro.alias.php, composer.json, README.md, CHANGELOG.md, COPYING,
+# docs/*.md.
 
 # Tests and benchmarks (incl. the tests/bench/ harness + corpus fixtures)
 /tests                          export-ignore
 
-# Developer rationale: ADRs + per-MIME encoding decision records (docs/adr, docs/encoding)
-/docs                           export-ignore
+# Developer rationale: ADRs + per-MIME encoding decision records. The rest of docs/ is for users.
+/docs/adr                       export-ignore
+/docs/encoding                  export-ignore
 
 # CI / repo automation
 /.github                        export-ignore

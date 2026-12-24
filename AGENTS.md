@@ -68,6 +68,7 @@ Integration tests (those needing MediaWiki services, e.g. media-handler tests th
 
 - When adding or removing files under `modules/`, update the corresponding `scripts` or `styles` list in `extension.json`
 - Config variables are declared under `config` in `extension.json` (prefixed `wgThumbro`); the `thumbro` config registry resolves them
+- Document config for users in the README's table; details go in `docs/configuration.md` or `docs/avif.md`
 - Hook handlers are wired through `HookHandlers` → `Hooks`; new hook subscriptions go through the `main` handler unless there's a reason to split
 
 ### Media handlers
