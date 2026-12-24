@@ -10,13 +10,15 @@ use MediaWiki\FileRepo\File\File;
 use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\Media\MediaHandler;
 use MediaWiki\Media\SvgHandler;
+use MediaWiki\Parser\ContentHolder;
 use MediaWikiIntegrationTestCase;
+use Wikimedia\Parsoid\Core\HtmlPageBundle;
 use Wikimedia\Parsoid\DOM\Element;
 use Wikimedia\Parsoid\Utils\DOMCompat;
 use Wikimedia\Parsoid\Utils\DOMUtils;
 
 /**
- * The fixtures are in the shape Parsoid emits media at the point ParserOutputPostCacheTransform
+ * The fixtures are in the shape Parsoid emits media at the point OutputTransformFirstStage
  * runs: a relative `resource`, and the srcset on the <img>.
  *
  * @covers \MediaWiki\Extension\Thumbro\Parsoid\ParsoidPictureWrapper
@@ -95,6 +97,22 @@ class ParsoidPictureWrapperTest extends MediaWikiIntegrationTestCase {
 		);
 	}
 
+	/**
+	 * @param string $html
+	 * @param array<string,array> $dataParsoid Map of element id => data-parsoid
+	 */
+	private function content( string $html, array $dataParsoid = [] ): ContentHolder {
+		return ContentHolder::createFromParsoidPageBundle(
+			new HtmlPageBundle( $html, parsoid: [ 'ids' => $dataParsoid ] )
+		);
+	}
+
+	private function wrapHtml( ParsoidPictureWrapper $wrapper, string $html ): string {
+		$content = $this->content( $html );
+		$wrapper->wrap( $content );
+		return (string)$content->getAsHtmlString();
+	}
+
 	private function body( string $html ): Element {
 		$body = DOMCompat::getBody( DOMUtils::parseHTML( '<body>' . $html . '</body>' ) );
 		$this->assertInstanceOf( Element::class, $body );
@@ -113,9 +131,8 @@ class ParsoidPictureWrapperTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testWrapsImgAndMovesSrcsetToSource(): void {
-		$out = $this->wrapper( $this->thumbroFile() )->wrap( self::THUMB );
+		$out = $this->wrapHtml( $this->wrapper( $this->thumbroFile() ), self::THUMB );
 
-		$this->assertNotNull( $out );
 		$this->assertStringContainsString(
 			'<picture><source srcset="' . self::SRC . ', ' . self::SRCSET . '"/><img resource="./File:PdImg.png"',
 			$out
@@ -140,18 +157,18 @@ class ParsoidPictureWrapperTest extends MediaWikiIntegrationTestCase {
 		$thumbnail->responsiveUrls = [ '2' => '/w/images/thumb/a/a9/PdImg.png/500px-PdImg.png.webp' ];
 		$legacy = $thumbnail->toHtml( [] );
 
-		$parsoid = $this->wrapper( $file )->wrap( self::THUMB );
+		$parsoid = $this->wrapHtml( $this->wrapper( $file ), self::THUMB );
 
 		$this->assertMatchesRegularExpression( '#<source srcset="([^"]+)"#', $legacy );
 		preg_match( '#<source srcset="([^"]+)"#', $legacy, $legacySource );
-		preg_match( '#<source srcset="([^"]+)"#', (string)$parsoid, $parsoidSource );
+		preg_match( '#<source srcset="([^"]+)"#', $parsoid, $parsoidSource );
 		$this->assertSame( $legacySource[1], $parsoidSource[1] ?? null );
 	}
 
 	public function testImgWithoutSrcsetGetsPictureWithoutSource(): void {
 		$html = str_replace( ' srcset="' . self::SRCSET . '"', '', self::THUMB );
 
-		$out = (string)$this->wrapper( $this->thumbroFile() )->wrap( $html );
+		$out = $this->wrapHtml( $this->wrapper( $this->thumbroFile() ), $html );
 
 		$this->assertStringContainsString( '<picture><img ', $out );
 		$this->assertStringNotContainsString( '<source', $out );
@@ -172,7 +189,7 @@ class ParsoidPictureWrapperTest extends MediaWikiIntegrationTestCase {
 	 * @dataProvider provideMediaShapes
 	 */
 	public function testWrapsEveryMediaShape( string $html ): void {
-		$out = (string)$this->wrapper( $this->thumbroFile() )->wrap( $html );
+		$out = $this->wrapHtml( $this->wrapper( $this->thumbroFile() ), $html );
 
 		$pictures = $this->pictures( $out );
 		$this->assertCount( 1, $pictures );
@@ -180,7 +197,8 @@ class ParsoidPictureWrapperTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testWrapsEachImageOnThePage(): void {
-		$out = (string)$this->wrapper( $this->thumbroFile() )->wrap(
+		$out = $this->wrapHtml(
+			$this->wrapper( $this->thumbroFile() ),
 			self::THUMB . self::LINK_PAGE . self::LINK_NONE . self::GALLERY
 		);
 
@@ -189,22 +207,22 @@ class ParsoidPictureWrapperTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * Under the legacy parser only Thumbro's handlers render through toHtml(), so an SVG (or
-	 * PDF, TIFF...) keeps its bare <img>, and the HTML is returned untouched.
+	 * PDF, TIFF...) keeps its bare <img>.
 	 */
 	public function testLeavesFilesOfOtherHandlersAlone(): void {
-		$this->assertNull(
-			$this->wrapper( $this->file( $this->createMock( SvgHandler::class ) ) )->wrap( self::THUMB )
-		);
+		$wrapper = $this->wrapper( $this->file( $this->createMock( SvgHandler::class ) ) );
+
+		$this->assertSame( self::THUMB, $this->wrapHtml( $wrapper, self::THUMB ) );
 	}
 
 	public function testLeavesUnresolvableFilesAlone(): void {
-		$this->assertNull( $this->wrapper( null )->wrap( self::THUMB ) );
+		$this->assertSame( self::THUMB, $this->wrapHtml( $this->wrapper( null ), self::THUMB ) );
 	}
 
 	public function testIgnoresResourceOutsideTheFileNamespace(): void {
 		$html = str_replace( 'resource="./File:PdImg.png"', 'resource="./Main_Page"', self::THUMB );
 
-		$this->assertNull( $this->wrapper( $this->thumbroFile() )->wrap( $html ) );
+		$this->assertSame( $html, $this->wrapHtml( $this->wrapper( $this->thumbroFile() ), $html ) );
 	}
 
 	/**
@@ -217,16 +235,23 @@ class ParsoidPictureWrapperTest extends MediaWikiIntegrationTestCase {
 			. '<img resource="./File:PdImg.png" src="' . self::SRC . '" class="mw-file-element"/>'
 			. '</picture></a></span>';
 
-		$this->assertNull( $this->wrapper( $this->thumbroFile() )->wrap( $html ) );
+		$this->assertSame( $html, $this->wrapHtml( $this->wrapper( $this->thumbroFile() ), $html ) );
 	}
 
+	/**
+	 * A page without media must not be converted to a DOM here.
+	 */
 	public function testSkipsParseAndLookupWithoutMedia(): void {
 		$repoGroup = $this->createMock( RepoGroup::class );
 		$repoGroup->expects( $this->never() )->method( 'findFile' );
 		$repoGroup->expects( $this->never() )->method( 'findFiles' );
 		$wrapper = $this->wrapperFor( $repoGroup );
 
-		$this->assertNull( $wrapper->wrap( '<p>No media here.</p>' ) );
+		$content = $this->content( '<p>No media here.</p>' );
+		$wrapper->wrap( $content );
+
+		$this->assertFalse( $content->preferDom(), 'the content is still an HTML string' );
+		$this->assertSame( '<p>No media here.</p>', $content->getAsHtmlString() );
 	}
 
 	public function testLooksUpDistinctFilesInOneBatch(): void {
@@ -239,7 +264,7 @@ class ParsoidPictureWrapperTest extends MediaWikiIntegrationTestCase {
 		$wrapper = $this->wrapperFor( $repoGroup );
 
 		$other = str_replace( 'File:PdImg.png', 'File:Other.png', self::LINK_NONE );
-		$out = (string)$wrapper->wrap( self::THUMB . self::LINK_PAGE . $other );
+		$out = $this->wrapHtml( $wrapper, self::THUMB . self::LINK_PAGE . $other );
 
 		$this->assertCount( 3, $this->pictures( $out ) );
 	}
@@ -266,7 +291,7 @@ class ParsoidPictureWrapperTest extends MediaWikiIntegrationTestCase {
 		// A comma is legal in a file name, so it can appear inside a srcset URL.
 		$html = str_replace( '500px-PdImg.png.webp 2x', '500px-Pd,Img.png.webp 2x', self::THUMB );
 
-		$out = (string)$this->wrapper( $file )->wrap( $html );
+		$out = $this->wrapHtml( $this->wrapper( $file ), $html );
 
 		$this->assertInstanceOf( ThumbroThumbnailImage::class, $seen );
 		$this->assertSame( $file, $seen->getFile() );
@@ -292,9 +317,64 @@ class ParsoidPictureWrapperTest extends MediaWikiIntegrationTestCase {
 	public function testKeepsLeadingHeadElements(): void {
 		$html = '<style>.x{color:red}</style><meta property="mw:PageProp/notoc"/>' . self::THUMB;
 
-		$out = (string)$this->wrapper( $this->thumbroFile() )->wrap( $html );
+		$out = $this->wrapHtml( $this->wrapper( $this->thumbroFile() ), $html );
 
 		$this->assertStringStartsWith( '<style>.x{color:red}</style><meta property="mw:PageProp/notoc"/>', $out );
 		$this->assertCount( 1, $this->pictures( $out ) );
+	}
+
+	/**
+	 * A body fragment has no <body> element, so an <img> at its top level has the fragment
+	 * itself as its parent.
+	 */
+	public function testWrapsAnImgAtTheTopLevel(): void {
+		$out = $this->wrapHtml( $this->wrapper( $this->thumbroFile() ), self::IMG );
+
+		$this->assertStringStartsWith( '<picture><source ', $out );
+		$this->assertStringEndsWith( '</picture>', $out );
+	}
+
+	/**
+	 * An earlier OutputTransformFirstStage handler may have converted the content already.
+	 */
+	public function testWrapsContentAlreadyInDomForm(): void {
+		$content = $this->content( self::THUMB );
+		$content->getAsDom();
+
+		$this->wrapper( $this->thumbroFile() )->wrap( $content );
+
+		$this->assertTrue( $content->preferDom(), 'not converted back to an HTML string' );
+		$this->assertCount( 1, $this->pictures( (string)$content->getAsHtmlString() ) );
+	}
+
+	/**
+	 * In the DOM form Parsoid keeps data-parsoid and data-mw outside the attributes. Moving the
+	 * <img> must not lose them, nor give the new elements any (they would then get an id too).
+	 */
+	public function testKeepsParsoidNodeData(): void {
+		$html = str_replace(
+			'<img ', '<img id="mwAg" data-mw=\'{"caption":"cap"}\' ', self::THUMB
+		);
+		$ids = [ 'mwAg' => [ 'a' => [ 'height' => '125' ], 'sa' => [ 'height' => '1' ] ] ];
+		$content = $this->content( $html, $ids );
+
+		$this->wrapper( $this->thumbroFile() )->wrap( $content );
+
+		$out = (string)$content->getAsHtmlString();
+		$pictures = $this->pictures( $out );
+		$this->assertCount( 1, $pictures );
+		$this->assertNull( DOMCompat::getAttribute( $pictures[0], 'id' ) );
+		$img = DOMCompat::querySelector( $pictures[0], 'img' );
+		$this->assertSame( 'mwAg', DOMCompat::getAttribute( $img, 'id' ) );
+		$this->assertSame( '{"caption":"cap"}', DOMCompat::getAttribute( $img, 'data-mw' ) );
+		$this->assertSame( $ids, $content->getBasePageBundle()->parsoid['ids'] );
+	}
+
+	public function testHandlesContentWithoutABody(): void {
+		$content = ContentHolder::createEmpty();
+
+		$this->wrapper( $this->thumbroFile() )->wrap( $content );
+
+		$this->assertFalse( $content->hasContent() );
 	}
 }

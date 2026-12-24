@@ -11,10 +11,9 @@ use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
 use MediaWiki\FileRepo\File\File;
 use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\HookContainer\HookContainer;
+use MediaWiki\Parser\ContentHolder;
 use Wikimedia\Parsoid\DOM\Element;
-use Wikimedia\Parsoid\Utils\ContentUtils;
 use Wikimedia\Parsoid\Utils\DOMCompat;
-use Wikimedia\Parsoid\Utils\DOMUtils;
 
 /**
  * Adds Thumbro's <picture> wrapper to media in Parsoid read views.
@@ -25,8 +24,8 @@ use Wikimedia\Parsoid\Utils\DOMUtils;
  * media DOM itself and never calls toHtml(), so its output has a bare <img> instead. This puts
  * the same structure back, built from the same PictureSource helper.
  *
- * It runs on read-view HTML from ParserOutputPostCacheTransform, not as a Parsoid DOM processor,
- * on purpose. A DOM processor writes to the canonical Parsoid HTML that the parser cache stores
+ * It runs on read views from OutputTransformFirstStage, not as a Parsoid DOM processor, on
+ * purpose. A DOM processor writes to the canonical Parsoid HTML that the parser cache stores
  * and that editors load: VisualEditor takes the media element's parent as its link wrapper, so a
  * <picture> there would make it read the image as unlinked. The output pipeline only shapes
  * what readers get, so the canonical HTML keeps the structure the Parsoid media spec defines.
@@ -41,27 +40,31 @@ class ParsoidPictureWrapper {
 	}
 
 	/**
-	 * @param string $html Body HTML of a Parsoid rendering
-	 * @return string|null The HTML with Thumbro-handled media wrapped, or null if nothing
-	 *   changed (callers then keep their HTML byte for byte)
+	 * Wrap the Thumbro-handled media in the page body, in place. Other fragments, such as page
+	 * indicators, are left as they are.
+	 *
+	 * @param ContentHolder $content Content of a Parsoid rendering
 	 */
-	public function wrap( string $html ): ?string {
-		// Skip the parse for the common case of a page without media.
-		if ( !str_contains( $html, 'mw-file-element' ) ) {
-			return null;
+	public function wrap( ContentHolder $content ): void {
+		// Leave a page without media in the form it is in. Core's later DOM stages convert it
+		// anyway, but a ParserOutputPostCacheTransform handler would first need it as a string
+		// again. For the same reason, only look at the string if the content is not a DOM yet.
+		if ( !$content->preferDom() &&
+			!str_contains( $content->getAsHtmlString() ?? '', 'mw-file-element' )
+		) {
+			return;
 		}
-
-		// Parse in body context: a leading <style>, <link> or <meta> would otherwise be hoisted
-		// into <head> and lost when the body is serialized back.
-		$doc = DOMUtils::parseHTML( '<body>' . $html . '</body>' );
-		$body = DOMCompat::getBody( $doc );
+		$body = $content->getAsDom();
+		if ( !$body ) {
+			return;
+		}
 
 		$targets = [];
 		foreach ( DOMCompat::querySelectorAll( $body, 'img.mw-file-element[resource]' ) as $img ) {
 			// Already wrapped: legacy HTML embedded in Parsoid output, such as a tag extension
 			// that renders its content with the legacy parser, comes from toHtml().
 			$parent = $img->parentNode;
-			if ( !$parent instanceof Element || strtolower( $parent->nodeName ) === 'picture' ) {
+			if ( !$parent || strtolower( $parent->nodeName ) === 'picture' ) {
 				continue;
 			}
 			$title = MediaResource::fileTitle( DOMCompat::getAttribute( $img, 'resource' ) ?? '' );
@@ -70,11 +73,10 @@ class ParsoidPictureWrapper {
 			}
 		}
 		if ( !$targets ) {
-			return null;
+			return;
 		}
 
 		$files = $this->findFiles( array_unique( array_column( $targets, 1 ) ) );
-		$changed = false;
 		foreach ( $targets as [ $img, $name ] ) {
 			$file = $files[$name] ?? null;
 			// Only Thumbro's handlers render through toHtml(), so only their thumbnails get a
@@ -82,12 +84,8 @@ class ParsoidPictureWrapper {
 			if ( !$file instanceof File || !MediaHandlers::isThumbroHandler( $file->getHandler() ) ) {
 				continue;
 			}
-			if ( $this->wrapImg( $img, $file ) ) {
-				$changed = true;
-			}
+			$this->wrapImg( $img, $file );
 		}
-
-		return $changed ? ContentUtils::toXML( $body, [ 'innerXML' => true ] ) : null;
 	}
 
 	/**
@@ -111,13 +109,13 @@ class ParsoidPictureWrapper {
 	 *
 	 * @param Element $img
 	 * @param File $file
-	 * @return bool Whether the img was wrapped
 	 */
-	private function wrapImg( Element $img, File $file ): bool {
+	private function wrapImg( Element $img, File $file ): void {
 		$doc = $img->ownerDocument;
+		// Not always an Element: the parent of a top-level <img> is the body's DocumentFragment.
 		$parent = $img->parentNode;
-		if ( !$parent instanceof Element ) {
-			return false;
+		if ( !$parent ) {
+			return;
 		}
 
 		$src = DOMCompat::getAttribute( $img, 'src' ) ?? '';
@@ -141,7 +139,7 @@ class ParsoidPictureWrapper {
 
 		$picture = $doc->createElement( 'picture' );
 		if ( !$picture instanceof Element ) {
-			return false;
+			return;
 		}
 		foreach ( $sources as $source ) {
 			$attribs = PictureSource::attributes( $source, $width, $height );
@@ -162,7 +160,6 @@ class ParsoidPictureWrapper {
 		$img->removeAttribute( 'srcset' );
 		$parent->replaceChild( $picture, $img );
 		$picture->appendChild( $img );
-		return true;
 	}
 
 	private static function intAttribute( Element $element, string $name ): ?int {

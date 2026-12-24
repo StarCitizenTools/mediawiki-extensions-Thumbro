@@ -9,6 +9,7 @@ use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroPNGHandler;
 use MediaWiki\Extension\Thumbro\Tests\AvifSupportTestTrait;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Parser\ParserOptions;
+use MediaWiki\Parser\ParserOutput;
 use MediaWiki\Tests\FileRepo\TestRepoTrait;
 use MediaWiki\Title\Title;
 use MediaWikiIntegrationTestCase;
@@ -24,14 +25,14 @@ use Wikimedia\Parsoid\Utils\DOMUtils;
  * Under the legacy parser this markup comes from ThumbroThumbnailImage::toHtml(); under
  * Parsoid, which never calls toHtml(), from CrawlerAnchorProcessor and ParsoidPictureWrapper.
  * Running both parsers end to end also covers where in the output pipeline
- * ParserOutputPostCacheTransform runs.
+ * OutputTransformFirstStage runs.
  *
  * Thumbnails are deferred to the 404 handler (transformVia404, i.e.
  * $wgGenerateThumbnailOnParse = false), so no image library is needed.
  *
  * @covers \MediaWiki\Extension\Thumbro\Parsoid\ParsoidPictureWrapper
  * @covers \MediaWiki\Extension\Thumbro\Parsoid\CrawlerAnchorProcessor
- * @covers \MediaWiki\Extension\Thumbro\Hooks\MediaWikiHooks::onParserOutputPostCacheTransform
+ * @covers \MediaWiki\Extension\Thumbro\Hooks\MediaWikiHooks::onOutputTransformFirstStage
  * @covers \MediaWiki\Extension\Thumbro\ThumbroThumbnailImage
  * @group Thumbro
  * @group Database
@@ -39,6 +40,8 @@ use Wikimedia\Parsoid\Utils\DOMUtils;
 class ParserParityTest extends MediaWikiIntegrationTestCase {
 	use AvifSupportTestTrait;
 	use TestRepoTrait;
+
+	private const string PAGE = 'Thumbro parser parity';
 
 	private const string WIKITEXT = <<<'WIKITEXT'
 sized [[File:Plain.png|50px]] end
@@ -98,17 +101,28 @@ WIKITEXT;
 		] );
 	}
 
-	private function render( bool $parsoid, string $wikitext = self::WIKITEXT ): string {
+	private function parserOptions( bool $parsoid ): ParserOptions {
 		$popts = ParserOptions::newFromAnon();
 		// Set it both ways: the default follows $wgUseParsoidParser.
 		$popts->setUseParsoid( $parsoid );
-		$output = $this->getServiceContainer()->getContentRenderer()->getParserOutput(
+		return $popts;
+	}
+
+	/**
+	 * Parse without running the output pipeline: what the parser cache stores and editors load.
+	 */
+	private function parse( ParserOptions $popts, string $wikitext = self::WIKITEXT ): ParserOutput {
+		return $this->getServiceContainer()->getContentRenderer()->getParserOutput(
 			new WikitextContent( $wikitext ),
-			Title::makeTitle( NS_MAIN, 'Thumbro parser parity' ),
+			Title::makeTitle( NS_MAIN, self::PAGE ),
 			null,
 			$popts
 		);
-		return $output->runOutputPipeline( $popts, [] )->getContentHolderText();
+	}
+
+	private function render( bool $parsoid, string $wikitext = self::WIKITEXT ): string {
+		$popts = $this->parserOptions( $parsoid );
+		return $this->parse( $popts, $wikitext )->runOutputPipeline( $popts, [] )->getContentHolderText();
 	}
 
 	/**
@@ -228,5 +242,42 @@ WIKITEXT;
 				$this->assertNull( $item['crawler anchor'], 'SVG gets no crawler anchor' );
 			}
 		}
+	}
+
+	/**
+	 * The <picture> must stay out of the canonical Parsoid HTML: VisualEditor takes the media
+	 * element's parent as its link wrapper, so it would read a wrapped image as unlinked.
+	 */
+	public function testCanonicalParsoidHtmlStaysUnwrapped(): void {
+		$popts = $this->parserOptions( true );
+		$output = $this->parse( $popts );
+		$canonical = $output->getContentHolderText();
+		$pageBundle = $output->getContentHolder()->getBasePageBundle()->parsoid;
+		$this->assertStringContainsString( 'mw-file-element', $canonical, 'precondition: has media' );
+		$this->assertStringNotContainsString( '<picture', $canonical );
+
+		$readView = $output->runOutputPipeline( $popts, [] )->getContentHolderText();
+
+		$this->assertSame( 11, substr_count( $readView, '<picture' ) );
+		$this->assertSame( $canonical, $output->getContentHolderText() );
+		$this->assertEquals( $pageBundle, $output->getContentHolder()->getBasePageBundle()->parsoid );
+	}
+
+	/**
+	 * OutputPage (like action=parse) runs the pipeline with allowClone => false, so the
+	 * wrapper works on the caller's own ParserOutput. Core puts the old HTML back afterwards.
+	 */
+	public function testCanonicalParsoidHtmlStaysUnwrappedWithoutAClone(): void {
+		$popts = $this->parserOptions( true );
+		$output = $this->parse( $popts );
+		$canonical = $output->getContentHolderText();
+		$context = new RequestContext();
+		$context->setTitle( Title::makeTitle( NS_MAIN, self::PAGE ) );
+		$outputPage = $context->getOutput();
+
+		$outputPage->addParserOutputContent( $output, $popts );
+
+		$this->assertSame( 11, substr_count( $outputPage->getHTML(), '<picture' ) );
+		$this->assertSame( $canonical, $output->getContentHolderText() );
 	}
 }
