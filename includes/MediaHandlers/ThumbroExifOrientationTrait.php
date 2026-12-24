@@ -7,19 +7,23 @@ namespace MediaWiki\Extension\Thumbro\MediaHandlers;
  * EXIF-orientation handling for the BitmapHandler-based handlers (WebP, PNG).
  *
  * Unlike JpegHandler/ExifBitmapHandler, core's WebPHandler and PNGHandler never translate an
- * EXIF Orientation tag into a width/height swap — they only stash it under a nested metadata key,
- * and only with PHP's exif extension and $wgShowEXIF. vipsthumbnail, however, auto-rotates every
- * format from EXIF by default, so without this an oriented WebP/PNG is resized against its raw
- * (unswapped) dimensions and served at the wrong aspect ratio: the issue #86 class of bug, but for
- * formats canRotate() cannot reach (they have no ExifBitmapHandler to consume a non-zero rotation).
+ * EXIF Orientation tag into a width/height swap — they only stash it under a nested metadata key.
+ * vipsthumbnail, however, auto-rotates every format from EXIF by default, so without this an
+ * oriented WebP/PNG is resized against its raw (unswapped) dimensions and served at the wrong
+ * aspect ratio: the issue #86 class of bug, but for formats canRotate() cannot reach (they have no
+ * ExifBitmapHandler to consume a non-zero rotation).
  *
  * We swap the reported dimensions for the 90°/270° cases and cache the applied angle so
- * getRotation() stays cheap (mustRender() calls it during parsing). Where the orientation comes
- * from is the implementing handler's business ({@see thumbroSourceOrientation}) — WebP takes it
- * from metadata; PNG probes libvips. Both the swap and getRotation() are gated on
- * autoRotateEnabled(), mirroring ExifBitmapHandler.
+ * getRotation() stays cheap (mustRender() calls it during parsing). Both the swap and
+ * getRotation() are gated on autoRotateEnabled(), mirroring ExifBitmapHandler.
  *
- * Known limitation: vipsthumbnail auto-rotates unconditionally (it is a libvips setting, not a
+ * Known limitations: the reported dimensions come from core's reading of the EXIF data, the pixels
+ * from libvips's own. They do not match when the two differ:
+ *  - Core reads no EXIF with $wgShowEXIF = false. It is on by default.
+ *  - PHP's exif extension gives up on some malformed EXIF that libvips still reads.
+ *  - The two look for it in different places. See ThumbroPNGHandler.
+ *
+ * vipsthumbnail also auto-rotates unconditionally (it is a libvips setting, not a
  * MediaWiki one), so setting $wgEnableAutoRotation = false does not stop the pixels being rotated
  * — it only stops the dimension swap here, reintroducing the mismatch. This matches how the JPEG
  * path behaves under Thumbro and is not something this seam can fix without passing vips a
@@ -29,7 +33,7 @@ namespace MediaWiki\Extension\Thumbro\MediaHandlers;
  */
 trait ThumbroExifOrientationTrait {
 
-	/** Metadata key caching the rotation (degrees) libvips will apply, read back by getRotation(). */
+	/** Metadata key caching the rotation (degrees) of the EXIF orientation, read back by getRotation(). */
 	private const string ROTATION_META_KEY = '_thumbro_exif_rotation';
 
 	/**
@@ -49,7 +53,7 @@ trait ThumbroExifOrientationTrait {
 			return $info;
 		}
 
-		$rotation = $this->thumbroExifRotation( $info, $filename );
+		$rotation = $this->thumbroExifRotation( $info );
 		if ( $rotation === 0 ) {
 			return $info;
 		}
@@ -72,14 +76,14 @@ trait ThumbroExifOrientationTrait {
 	}
 
 	/**
-	 * The rotation (degrees) libvips will auto-apply to the source, mapped from its EXIF
-	 * orientation. The same mapping as ExifBitmapHandler::getRotationForExifFromOrientation().
+	 * The rotation (degrees) for the source's EXIF orientation. The same mapping as
+	 * ExifBitmapHandler::getRotationForExifFromOrientation().
 	 *
 	 * Orientations 5 and 7 are mirrored as well as rotated. The angle leaves the mirroring out,
 	 * but they swap width and height like 6 and 8 do.
 	 */
-	private function thumbroExifRotation( array $info, string $filename ): int {
-		return match ( $this->thumbroSourceOrientation( $info, $filename ) ) {
+	private function thumbroExifRotation( array $info ): int {
+		return match ( $this->thumbroSourceOrientation( $info ) ) {
 			7, 8 => 90,
 			3 => 180,
 			5, 6 => 270,
@@ -88,18 +92,11 @@ trait ThumbroExifOrientationTrait {
 	}
 
 	/**
-	 * The source's EXIF orientation (1-8), for the metadata just computed by parent.
-	 *
-	 * How this is obtained differs by format and must NOT be inferred from metadata shape: the
-	 * nested key is missing both when a file has no EXIF and when core could not read it. So each
-	 * handler declares its own source — WebP reads the value core already extracted (free); PNG
-	 * probes libvips (one short-lived vipsheader process, run only here at
-	 * upload/refreshImageMetadata and cached in img_metadata, so the thumbnail and page-view paths
-	 * never reach it).
+	 * The source's EXIF orientation, from the metadata core just read. Each core handler nests it
+	 * under a different key.
 	 *
 	 * @param array $info The size+metadata array returned by parent::getSizeAndMetadata().
-	 * @param string $filename Local source path.
-	 * @return int EXIF orientation 1-8 (1 = upright / unknown).
+	 * @return int EXIF orientation, 1 (upright) if the file has none. Not checked to be 1-8.
 	 */
-	abstract protected function thumbroSourceOrientation( array $info, string $filename ): int;
+	abstract protected function thumbroSourceOrientation( array $info ): int;
 }

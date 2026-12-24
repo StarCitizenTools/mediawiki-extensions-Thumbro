@@ -21,6 +21,7 @@ Thumbor at home:
 ## Requirements
 - [MediaWiki](https://www.mediawiki.org) 1.47.0 or later
 - [libvips](https://www.libvips.org/install.html) 8.14 or later, for the `vipsthumbnail` command. It must be built with cgif (Debian's package is), or thumbnails of transparent animated GIFs may fail.
+- PHP's [exif](https://www.php.net/manual/en/book.exif.php) extension, to tell which images are rotated. Debian's PHP packages include it. In the official PHP Docker images, run `docker-php-ext-install exif`.
 - Recommended: [libwebp](https://developers.google.com/speed/webp/docs/using), for `cwebp` and `gif2webp`. They make smaller thumbnails of static WebP files and transparent animated GIFs. Without them, Thumbro uses libvips.
 - Optional: [Imagick](https://github.com/Imagick/imagick), for the statistics on [Special:ThumbroTest](#comparing-thumbnails)
 
@@ -48,6 +49,9 @@ Name | Description | Default
 `$wgThumbroMaxAnimatedArea` | Largest animation to keep animated, as width × height × frames. Bigger ones become a single static frame. | `25000000`
 `$wgThumbroExposeTestPage` | Enable [Special:ThumbroTest](#comparing-thumbnails) | `false`
 `$wgThumbroTestExpiry` | How long browsers cache the images on Special:ThumbroTest, in seconds | `3600`
+
+### Rotated images
+Leave MediaWiki's [`$wgShowEXIF`](https://www.mediawiki.org/wiki/Manual:$wgShowEXIF) on, as it is by default. With `$wgShowEXIF = false;`, rotated images get the wrong dimensions. If you turn it on later, run `php maintenance/run.php refreshImageMetadata --force` and purge the thumbnails of existing files.
 
 ### Shellbox
 Thumbro supports [Shellbox](https://www.mediawiki.org/wiki/Shellbox), under the service name `thumbro`:

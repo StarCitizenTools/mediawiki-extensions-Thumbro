@@ -14,7 +14,6 @@ use MediaWiki\Extension\Thumbro\Backend\Encoder\VipsWebpEncoder;
 use MediaWiki\Extension\Thumbro\Backend\Resize\VipsResizer;
 use MediaWiki\Extension\Thumbro\Image\ExifCommentWriter;
 use MediaWiki\Extension\Thumbro\Image\VipsHeaderAlphaDetector;
-use MediaWiki\Extension\Thumbro\Image\VipsHeaderOrientationDetector;
 use MediaWiki\Extension\Thumbro\Linker\AlternateSources;
 use MediaWiki\Extension\Thumbro\Options\AlternateFormats;
 use MediaWiki\Extension\Thumbro\Options\OutputFormatResolver;
@@ -47,14 +46,6 @@ return [
 	'Thumbro.AlphaDetector' => static function ( MediaWikiServices $services ): VipsHeaderAlphaDetector {
 		$libraries = $services->getConfigFactory()->makeConfig( 'thumbro' )->get( 'ThumbroLibraries' );
 		return new VipsHeaderAlphaDetector(
-			$libraries['libvips']['vipsthumbnail'] ?? '',
-			$services->get( 'Thumbro.BoxedShell' )
-		);
-	},
-
-	'Thumbro.OrientationDetector' => static function ( MediaWikiServices $services ): VipsHeaderOrientationDetector {
-		$libraries = $services->getConfigFactory()->makeConfig( 'thumbro' )->get( 'ThumbroLibraries' );
-		return new VipsHeaderOrientationDetector(
 			$libraries['libvips']['vipsthumbnail'] ?? '',
 			$services->get( 'Thumbro.BoxedShell' )
 		);

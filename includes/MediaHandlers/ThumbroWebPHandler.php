@@ -28,13 +28,11 @@ class ThumbroWebPHandler extends WebPHandler {
 	}
 
 	/**
-	 * WebPHandler parses the EXIF chunk into 'media-metadata' while reading the file, so the
-	 * orientation is already available — no extra probe needed. A WebP with no EXIF simply lacks
-	 * the key, which correctly reads as upright (1).
+	 * WebPHandler puts the fields of the EXIF chunk under 'media-metadata'.
 	 *
 	 * @inheritDoc
 	 */
-	protected function thumbroSourceOrientation( array $info, string $filename ): int {
+	protected function thumbroSourceOrientation( array $info ): int {
 		return (int)( $info['metadata']['media-metadata']['Orientation'] ?? 1 );
 	}
 
