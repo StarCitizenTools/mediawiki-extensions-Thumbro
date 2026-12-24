@@ -3,13 +3,13 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Tests\Integration\Hooks;
 
-use File;
 use MediaWiki\Extension\Thumbro\Hooks\MediaWikiHooks;
 use MediaWiki\Extension\Thumbro\Parsoid\ParsoidPictureWrapper;
 use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
+use MediaWiki\FileRepo\File\File;
+use MediaWiki\Media\TransformationalImageHandler;
 use MediaWiki\Parser\ParserOutput;
 use MediaWikiIntegrationTestCase;
-use TransformationalImageHandler;
 
 /**
  * Characterization tests for the BitmapHandlerTransform / CheckImageArea / SoftwareInfo

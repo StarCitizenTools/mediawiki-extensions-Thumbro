@@ -21,8 +21,8 @@ use Wikimedia\Parsoid\Utils\DOMUtils;
  *
  * Under the legacy parser this markup comes from ThumbroThumbnailImage::toHtml(); under
  * Parsoid, which never calls toHtml(), from CrawlerAnchorProcessor and ParsoidPictureWrapper.
- * Running both parsers end to end also covers what differs between MediaWiki versions, such
- * as where in the output pipeline ParserOutputPostCacheTransform runs.
+ * Running both parsers end to end also covers where in the output pipeline
+ * ParserOutputPostCacheTransform runs.
  *
  * Thumbnails are deferred to the 404 handler (transformVia404, i.e.
  * $wgGenerateThumbnailOnParse = false), so no image library is needed.
@@ -37,7 +37,7 @@ use Wikimedia\Parsoid\Utils\DOMUtils;
 class ParserParityTest extends MediaWikiIntegrationTestCase {
 	use TestRepoTrait;
 
-	private const WIKITEXT = <<<'WIKITEXT'
+	private const string WIKITEXT = <<<'WIKITEXT'
 sized [[File:Plain.png|50px]] end
 thumb [[File:Plain.png|thumb|50px|Thumb caption]]
 frameless [[File:Plain.png|frameless|upright=0.3]]
@@ -89,9 +89,8 @@ WIKITEXT;
 
 	private function render( bool $parsoid ): string {
 		$popts = ParserOptions::newFromAnon();
-		// Set it both ways: since MW 1.47 ($wgUseParsoidParser) Parsoid is the default, and
-		// setUseParsoid() only takes a value from 1.47.
-		$popts->setOption( 'useParsoid', $parsoid );
+		// Set it both ways: the default follows $wgUseParsoidParser.
+		$popts->setUseParsoid( $parsoid );
 		$output = $this->getServiceContainer()->getContentRenderer()->getParserOutput(
 			new WikitextContent( self::WIKITEXT ),
 			Title::makeTitle( NS_MAIN, 'Thumbro parser parity' ),

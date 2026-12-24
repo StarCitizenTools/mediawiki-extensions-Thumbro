@@ -12,13 +12,13 @@ use MediaWiki\Extension\Thumbro\Shell\ShellCommand;
  * {@see CommandPlanRunner} executes any plan uniformly. An empty plan is the
  * "nothing to do — let core continue" signal (e.g. no available encoder).
  */
-class CommandPlan {
+readonly class CommandPlan {
 
 	/**
 	 * @param ShellCommand[] $commands
 	 */
 	private function __construct(
-		private readonly array $commands,
+		private array $commands,
 	) {
 	}
 

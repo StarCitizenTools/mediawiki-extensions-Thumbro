@@ -16,7 +16,7 @@ use Wikimedia\FileBackend\FSFile\TempFSFile;
 class ShellCommand {
 
 	/** Flag to indicate that the output file should be a temporary file */
-	public const TEMP_OUTPUT = true;
+	public const bool TEMP_OUTPUT = true;
 
 	protected string $err;
 

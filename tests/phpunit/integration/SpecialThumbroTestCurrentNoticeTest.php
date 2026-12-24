@@ -3,18 +3,18 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Tests\Integration;
 
-use File;
-use MediaTransformOutput;
 use MediaWiki\Context\DerivativeContext;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\Thumbro\SpecialThumbroTest;
+use MediaWiki\FileRepo\File\File;
+use MediaWiki\FileRepo\RepoGroup;
+use MediaWiki\Media\MediaTransformOutput;
+use MediaWiki\Media\TransformationalImageHandler;
 use MediaWiki\Output\OutputPage;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\Title\Title;
 use MediaWikiIntegrationTestCase;
 use ReflectionMethod;
-use RepoGroup;
-use TransformationalImageHandler;
 
 /**
  * When Thumbro also makes the wiki's current thumbnail of a file, Special:ThumbroTest compares
@@ -26,7 +26,7 @@ use TransformationalImageHandler;
  */
 class SpecialThumbroTestCurrentNoticeTest extends MediaWikiIntegrationTestCase {
 
-	private const NOTICE = '(thumbro-thumb-current-is-thumbro)';
+	private const string NOTICE = '(thumbro-thumb-current-is-thumbro)';
 
 	public function testWarnsWhenThumbroMakesCurrentThumbnail(): void {
 		$html = $this->renderComparison( $this->createMock( TransformationalImageHandler::class ) );

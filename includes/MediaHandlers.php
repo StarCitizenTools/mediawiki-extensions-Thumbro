@@ -9,7 +9,7 @@ use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroPNGHandler;
 use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroWebPHandler;
 
 class MediaHandlers {
-	public const HANDLERS = [
+	public const array HANDLERS = [
 		'image/gif' => ThumbroGIFHandler::class,
 		'image/jpeg' => ThumbroJpegHandler::class,
 		'image/png' => ThumbroPNGHandler::class,

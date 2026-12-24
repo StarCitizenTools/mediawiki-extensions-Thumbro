@@ -3,7 +3,6 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Tests\Unit\Backend;
 
-use File;
 use MediaWiki\Extension\Thumbro\Backend\BackendRequest;
 use MediaWiki\Extension\Thumbro\Backend\CommandPlanRunner;
 use MediaWiki\Extension\Thumbro\Backend\EncodePipeline;
@@ -16,8 +15,9 @@ use MediaWiki\Extension\Thumbro\Options\TransformOptions;
 use MediaWiki\Extension\Thumbro\Shell\ShellCommand;
 use MediaWiki\Extension\Thumbro\Shell\ShellCommandFactory;
 use MediaWiki\FileBackend\FSFile\TempFSFileFactory;
+use MediaWiki\FileRepo\File\File;
+use MediaWiki\Media\TransformationalImageHandler;
 use MediaWikiUnitTestCase;
-use TransformationalImageHandler;
 use Wikimedia\FileBackend\FSFile\TempFSFile;
 
 /**
@@ -29,7 +29,7 @@ use Wikimedia\FileBackend\FSFile\TempFSFile;
  */
 class EncodePipelineTest extends MediaWikiUnitTestCase {
 
-	private const MAX_AREA = 1000;
+	private const int MAX_AREA = 1000;
 
 	private function factory(): ShellCommandFactory {
 		$tempFile = $this->createMock( TempFSFile::class );

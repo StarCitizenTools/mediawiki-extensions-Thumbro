@@ -3,9 +3,9 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Backend;
 
-use File;
 use MediaWiki\Extension\Thumbro\Options\TransformOptions;
-use TransformationalImageHandler;
+use MediaWiki\FileRepo\File\File;
+use MediaWiki\Media\TransformationalImageHandler;
 
 /**
  * Immutable bundle describing a single transform request: the core handler, the file,
@@ -15,7 +15,7 @@ use TransformationalImageHandler;
  * through the transform pipeline); the typed accessors below read the fields the backends
  * and runner actually consume so the rest of the code never indexes the array directly.
  */
-class BackendRequest {
+readonly class BackendRequest {
 
 	/**
 	 * @param TransformationalImageHandler $handler
@@ -24,10 +24,10 @@ class BackendRequest {
 	 * @param TransformOptions $options
 	 */
 	public function __construct(
-		private readonly TransformationalImageHandler $handler,
-		private readonly File $file,
-		private readonly array $params,
-		private readonly TransformOptions $options,
+		private TransformationalImageHandler $handler,
+		private File $file,
+		private array $params,
+		private TransformOptions $options,
 	) {
 	}
 

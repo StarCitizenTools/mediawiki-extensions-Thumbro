@@ -25,9 +25,12 @@ namespace MediaWiki\Extension\Thumbro\MediaHandlers;
  * path behaves under Thumbro and is not something this seam can fix without passing vips a
  * no-rotate flag; the default ($wgEnableAutoRotation = null) is unaffected.
  *
- * @require-extends \BitmapHandler
+ * @require-extends \MediaWiki\Media\BitmapHandler
  */
 trait ThumbroExifOrientationTrait {
+
+	/** Metadata key caching the rotation (degrees) libvips will apply, read back by getRotation(). */
+	private const string ROTATION_META_KEY = '_thumbro_exif_rotation';
 
 	/**
 	 * @inheritDoc
@@ -50,7 +53,7 @@ trait ThumbroExifOrientationTrait {
 		if ( $rotation === 0 ) {
 			return $info;
 		}
-		$info['metadata'][self::rotationMetaKey()] = $rotation;
+		$info['metadata'][self::ROTATION_META_KEY] = $rotation;
 		if ( $rotation === 90 || $rotation === 270 ) {
 			[ $info['width'], $info['height'] ] = [ $info['height'], $info['width'] ];
 		}
@@ -65,17 +68,7 @@ trait ThumbroExifOrientationTrait {
 		if ( !$this->autoRotateEnabled() ) {
 			return 0;
 		}
-		return (int)( $file->getMetadataArray()[self::rotationMetaKey()] ?? 0 );
-	}
-
-	/**
-	 * Metadata key caching the rotation (degrees) libvips will apply, read back by getRotation().
-	 *
-	 * A method rather than a trait constant on purpose: trait constants require PHP 8.2, but
-	 * MediaWiki 1.43 still supports PHP 8.1, where a trait constant is a fatal parse error.
-	 */
-	private static function rotationMetaKey(): string {
-		return '_thumbro_exif_rotation';
+		return (int)( $file->getMetadataArray()[self::ROTATION_META_KEY] ?? 0 );
 	}
 
 	/**
@@ -83,16 +76,12 @@ trait ThumbroExifOrientationTrait {
 	 * orientation. Mirrors ExifBitmapHandler's orientation-to-angle mapping.
 	 */
 	private function thumbroExifRotation( array $info, string $filename ): int {
-		switch ( $this->thumbroSourceOrientation( $info, $filename ) ) {
-			case 8:
-				return 90;
-			case 3:
-				return 180;
-			case 6:
-				return 270;
-			default:
-				return 0;
-		}
+		return match ( $this->thumbroSourceOrientation( $info, $filename ) ) {
+			8 => 90,
+			3 => 180,
+			6 => 270,
+			default => 0,
+		};
 	}
 
 	/**

@@ -4,8 +4,8 @@ declare( strict_types=1 );
 namespace MediaWiki\Extension\Thumbro\MediaHandlers;
 
 use MediaWiki\Extension\Thumbro\Image\OrientationDetector;
+use MediaWiki\Media\PNGHandler;
 use MediaWiki\MediaWikiServices;
-use PNGHandler;
 
 class ThumbroPNGHandler extends PNGHandler {
 	use ThumbroHandlerTrait;

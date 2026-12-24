@@ -3,14 +3,13 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Parsoid;
 
-use File;
 use MediaWiki\Extension\Thumbro\Hooks\HookRunner as ThumbroHookRunner;
 use MediaWiki\Extension\Thumbro\Linker\PictureSource;
 use MediaWiki\Extension\Thumbro\MediaHandlers;
 use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
+use MediaWiki\FileRepo\File\File;
+use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\HookContainer\HookContainer;
-use RepoGroup;
-use Wikimedia\Parsoid\DOM\Document;
 use Wikimedia\Parsoid\DOM\Element;
 use Wikimedia\Parsoid\Utils\ContentUtils;
 use Wikimedia\Parsoid\Utils\DOMCompat;
@@ -115,10 +114,7 @@ class ParsoidPictureWrapper {
 	private function wrapImg( Element $img, File $file ): bool {
 		$doc = $img->ownerDocument;
 		$parent = $img->parentNode;
-		// Parsoid's DOM\Document is a class_alias, so this is a no-op at runtime; the check
-		// narrows the type for static analysis, which resolves the alias differently across the
-		// supported MediaWiki versions.
-		if ( !$doc instanceof Document || !$parent instanceof Element ) {
+		if ( !$parent instanceof Element ) {
 			return false;
 		}
 

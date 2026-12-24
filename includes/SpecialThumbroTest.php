@@ -3,21 +3,22 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro;
 
-use File;
 use Imagick;
-use MediaTransformOutput;
+use MediaWiki\Exception\PermissionsError;
 use MediaWiki\Extension\Thumbro\Backend\BackendRequest;
 use MediaWiki\Extension\Thumbro\Backend\EncodePipeline;
 use MediaWiki\Extension\Thumbro\Options\TransformOptionsResolver;
 use MediaWiki\FileBackend\FSFile\TempFSFileFactory;
+use MediaWiki\FileRepo\File\File;
+use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\Html\Html;
 use MediaWiki\HTMLForm\Field\HTMLIntField;
 use MediaWiki\HTMLForm\Field\HTMLTextField;
 use MediaWiki\HTMLForm\HTMLForm;
+use MediaWiki\Media\MediaTransformOutput;
+use MediaWiki\Media\TransformationalImageHandler;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Output\StreamFile;
-use MediaWiki\Permissions\GroupPermissionsLookup;
-use MediaWiki\Permissions\PermissionManager;
 use MediaWiki\Shell\Shell;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Status\Status;
@@ -28,9 +29,6 @@ use OOUI\FieldsetLayout;
 use OOUI\HtmlSnippet;
 use OOUI\LabelWidget;
 use OOUI\PanelLayout;
-use PermissionsError;
-use RepoGroup;
-use TransformationalImageHandler;
 use Wikimedia\FileBackend\FSFile\TempFSFile;
 
 /**
@@ -45,30 +43,15 @@ class SpecialThumbroTest extends SpecialPage {
 		private readonly RepoGroup $repoGroup,
 		private readonly TempFSFileFactory $tempFactory,
 		private readonly UrlUtils $urlUtils,
-		private readonly PermissionManager $permissionManager,
-		private readonly GroupPermissionsLookup $groupPermissionsLookup,
 	) {
-		// MW 1.47+ throws if a restriction is passed here; the restriction comes from getRestriction().
 		parent::__construct( 'ThumbroTest' );
 	}
 
 	/**
-	 * Before MW 1.46, core's isRestricted(), userCanExecute() and displayRestrictionError()
-	 * read the restriction set by the constructor instead of calling this method, so those
-	 * three are overridden below to use it. Their parent versions can be used again once
-	 * the minimum MediaWiki version is 1.46.
-	 *
 	 * @inheritDoc
 	 */
 	public function getRestriction(): string {
 		return 'thumbro-test';
-	}
-
-	/**
-	 * @inheritDoc
-	 */
-	public function isRestricted(): bool {
-		return !$this->groupPermissionsLookup->groupHasPermission( '*', $this->getRestriction() );
 	}
 
 	/**
@@ -83,7 +66,7 @@ class SpecialThumbroTest extends SpecialPage {
 	 */
 	public function userCanExecute( User $user ): bool {
 		return $this->getConfig()->get( 'ThumbroExposeTestPage' )
-			&& $this->permissionManager->userHasRight( $user, $this->getRestriction() );
+			&& parent::userCanExecute( $user );
 	}
 
 	/**
@@ -97,7 +80,7 @@ class SpecialThumbroTest extends SpecialPage {
 			);
 		}
 
-		throw new PermissionsError( $this->getRestriction() );
+		parent::displayRestrictionError();
 	}
 
 	/**
@@ -622,7 +605,7 @@ class SpecialThumbroTest extends SpecialPage {
 			return 'Thumbro: no thumbnail was produced';
 		}
 		if ( $mto->isError() ) {
-			'@phan-var \MediaTransformError $mto';
+			'@phan-var \MediaWiki\Media\MediaTransformError $mto';
 			return $mto->getHtmlMsg();
 		}
 		return $tmpFile;

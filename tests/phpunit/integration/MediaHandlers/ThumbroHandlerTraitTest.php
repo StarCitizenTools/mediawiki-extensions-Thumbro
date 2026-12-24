@@ -3,12 +3,12 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Tests\Integration\MediaHandlers;
 
-use File;
 use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroGIFHandler;
 use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroJpegHandler;
 use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroPNGHandler;
 use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroWebPHandler;
 use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
+use MediaWiki\FileRepo\File\File;
 use MediaWiki\MainConfigNames;
 use MediaWikiIntegrationTestCase;
 
@@ -26,11 +26,8 @@ class ThumbroHandlerTraitTest extends MediaWikiIntegrationTestCase {
 		$file->method( 'getMimeType' )->willReturn( 'image/webp' );
 		$file->method( 'mustRender' )->willReturn( false );
 		$file->method( 'getUrl' )->willReturn( $url );
-		if ( method_exists( File::class, 'modifyClientThumbUrl' ) ) {
-			// MW 1.46+ routes client-scaled URLs through modifyClientThumbUrl(); for a
-			// non file-page thumbnail it returns the URL unchanged, so model that identity.
-			$file->method( 'modifyClientThumbUrl' )->willReturnArgument( 0 );
-		}
+		// For a non file-page thumbnail core returns the URL unchanged, so model that identity.
+		$file->method( 'modifyClientThumbUrl' )->willReturnArgument( 0 );
 		return $file;
 	}
 
@@ -186,38 +183,18 @@ class ThumbroHandlerTraitTest extends MediaWikiIntegrationTestCase {
 	/**
 	 * Invoke the trait's protected getClientScalingThumbnailImage() via a real handler.
 	 */
-	private function invokeClientScaling( File $image, array $scalerParams ): ThumbroThumbnailImage {
+	private function invokeClientScaling( File $image, array $params ): ThumbroThumbnailImage {
 		$handler = new class extends ThumbroWebPHandler {
-			public function exposeClientScaling( File $image, array $scalerParams ): ThumbroThumbnailImage {
-				return $this->getClientScalingThumbnailImage( $image, $scalerParams );
+			public function exposeClientScaling( File $image, array $params ): ThumbroThumbnailImage {
+				return $this->getClientScalingThumbnailImage( $image, $params );
 			}
 		};
-		return $handler->exposeClientScaling( $image, $scalerParams );
+		return $handler->exposeClientScaling( $image, $params );
 	}
 
 	/**
-	 * A File exposing MW 1.46's modifyClientThumbUrl(). On 1.46+ the method exists natively;
-	 * on 1.43–1.45 we synthesise it so the newer code path can be exercised on every matrix row.
-	 */
-	private function makeFileWithModifyClientThumbUrl( string $url, string $modifiedUrl ): File {
-		if ( method_exists( File::class, 'modifyClientThumbUrl' ) ) {
-			$file = $this->createMock( File::class );
-		} else {
-			$file = $this->getMockBuilder( File::class )
-				->disableOriginalConstructor()
-				->onlyMethods( [ 'getUrl' ] )
-				->addMethods( [ 'modifyClientThumbUrl' ] )
-				->getMock();
-		}
-		$file->method( 'getUrl' )->willReturn( $url );
-		$file->method( 'modifyClientThumbUrl' )->willReturn( $modifiedUrl );
-		return $file;
-	}
-
-	/**
-	 * MW 1.46 changed the array passed to getClientScalingThumbnailImage() from the scaler
-	 * params (clientWidth/clientHeight) to the media-handler params (width/height). The output
-	 * must still carry the on-page dimensions rather than collapsing to a 0×0 image.
+	 * Core passes the media-handler params (width/height) here. The output must carry those
+	 * on-page dimensions rather than collapsing to a 0×0 image.
 	 *
 	 * Regression test for https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/issues/85
 	 */
@@ -231,20 +208,21 @@ class ThumbroHandlerTraitTest extends MediaWikiIntegrationTestCase {
 			'isFilePageThumb' => false,
 		] );
 
-		$this->assertSame( 300, $result->getWidth(), 'width must fall back to the media-handler width' );
-		$this->assertSame( 200, $result->getHeight(), 'height must fall back to the media-handler height' );
+		$this->assertSame( 300, $result->getWidth(), 'width must be the media-handler width' );
+		$this->assertSame( 200, $result->getHeight(), 'height must be the media-handler height' );
 	}
 
 	/**
-	 * MW 1.46 removed File::getFilePageThumbUrl() in favour of modifyClientThumbUrl(). When the
-	 * newer method is available it must build the file-page URL; calling the removed method would
-	 * fatal, which is the crash reported in the issue.
+	 * File::modifyClientThumbUrl() must build the file-page URL: it adds the cache-busting
+	 * version parameter.
 	 *
 	 * Regression test for https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/issues/85
 	 */
-	public function testClientScalingUsesModifyClientThumbUrlWhenAvailable(): void {
+	public function testClientScalingUsesModifyClientThumbUrl(): void {
 		$modifiedUrl = '/w/images/f/f5/Anvil_Carrack.webp?_=20200101000000';
-		$file = $this->makeFileWithModifyClientThumbUrl( '/w/images/f/f5/Anvil_Carrack.webp', $modifiedUrl );
+		$file = $this->createMock( File::class );
+		$file->method( 'getUrl' )->willReturn( '/w/images/f/f5/Anvil_Carrack.webp' );
+		$file->method( 'modifyClientThumbUrl' )->willReturn( $modifiedUrl );
 
 		$result = $this->invokeClientScaling( $file, [
 			'width' => 300,
@@ -255,35 +233,38 @@ class ThumbroHandlerTraitTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame(
 			$modifiedUrl,
 			$result->getUrl(),
-			'MW 1.46 must version the file-page URL through modifyClientThumbUrl()'
+			'The file-page URL must be versioned through modifyClientThumbUrl()'
 		);
 	}
 
 	/**
-	 * On MW 1.43–1.45 (before modifyClientThumbUrl() existed) the file-page thumbnail URL must
-	 * still be versioned through getFilePageThumbUrl(), reading dimensions from the scaler params.
+	 * The imageinfo API sets usePhysicalSize to get the size of the thumbnail file instead of
+	 * the size it is displayed at, and keys its thumburls by that width. The params must reach
+	 * the ThumbroThumbnailImage for core's constructor to honour it.
+	 *
+	 * @dataProvider provideUsePhysicalSize
 	 */
-	public function testClientScalingUsesFilePageThumbUrlOnLegacyCore(): void {
-		if ( method_exists( File::class, 'modifyClientThumbUrl' ) ) {
-			$this->markTestSkipped( 'File::getFilePageThumbUrl() was removed in MW 1.46' );
-		}
+	public function testTransformLaterHonoursUsePhysicalSize( int $requestedWidth, int $expectedWidth ): void {
+		$this->overrideConfigValue( MainConfigNames::ThumbnailSteps, null );
+		$file = $this->makeFile( 144, 144, '/w/images/f/f5/Anvil_Carrack.webp' );
 
-		$legacyUrl = '/w/images/f/f5/Anvil_Carrack.webp?20200101000000';
-		$file = $this->createMock( File::class );
-		$file->method( 'getUrl' )->willReturn( '/w/images/f/f5/Anvil_Carrack.webp' );
-		$file->method( 'getFilePageThumbUrl' )->willReturn( $legacyUrl );
-
-		$result = $this->invokeClientScaling( $file, [
-			'clientWidth' => 300,
-			'clientHeight' => 200,
-			'isFilePageThumb' => true,
-		] );
-
-		$this->assertSame(
-			$legacyUrl,
-			$result->getUrl(),
-			'Legacy core must version the file-page URL through getFilePageThumbUrl()'
+		$result = ( new ThumbroWebPHandler() )->doTransform(
+			$file,
+			'/tmp/thumb.webp',
+			'/w/images/thumb/f/f5/Anvil_Carrack.webp/thumb.webp',
+			[ 'width' => $requestedWidth, 'usePhysicalSize' => true ],
+			ThumbroWebPHandler::TRANSFORM_LATER
 		);
-		$this->assertSame( 300, $result->getWidth() );
+
+		$this->assertInstanceOf( ThumbroThumbnailImage::class, $result );
+		$this->assertSame( $expectedWidth, $result->getWidth() );
+		$this->assertSame( $expectedWidth, $result->getHeight() );
+	}
+
+	public static function provideUsePhysicalSize(): array {
+		return [
+			'downscaled' => [ 96, 96 ],
+			'larger than the source, so the original is served' => [ 192, 144 ],
+		];
 	}
 }

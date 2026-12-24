@@ -17,7 +17,7 @@ use Wikimedia\FileBackend\FSFile\TempFSFile;
  */
 class Gif2webpEncoderTest extends MediaWikiUnitTestCase {
 
-	private const TEMP_GIF = '/tmp/thumbro_test.gif';
+	private const string TEMP_GIF = '/tmp/thumbro_test.gif';
 
 	private function factory(): ShellCommandFactory {
 		$tempFile = $this->createMock( TempFSFile::class );

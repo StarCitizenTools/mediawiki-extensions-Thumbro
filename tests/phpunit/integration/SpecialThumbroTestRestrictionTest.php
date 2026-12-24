@@ -5,20 +5,16 @@ namespace MediaWiki\Extension\Thumbro\Tests\Integration;
 
 use MediaWiki\Context\DerivativeContext;
 use MediaWiki\Context\RequestContext;
+use MediaWiki\Exception\PermissionsError;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Output\OutputPage;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\Title\Title;
 use MediaWikiIntegrationTestCase;
-use PermissionsError;
 
 /**
- * Special:ThumbroTest must stay limited to users with the `thumbro-test` right on every
- * supported MediaWiki version.
- *
- * The restriction is declared by overriding getRestriction() because MW 1.47 no longer
- * accepts it as a constructor argument. Before MW 1.46, core's restriction checks ignore
- * getRestriction(), so without the page's own overrides the page would be open to everyone.
+ * Special:ThumbroTest must stay limited to users with the `thumbro-test` right, which the page
+ * declares by overriding getRestriction().
  *
  * @covers \MediaWiki\Extension\Thumbro\SpecialThumbroTest
  * @group Thumbro

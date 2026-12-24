@@ -3,11 +3,11 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Tests\Unit\Options;
 
-use File;
 use MediaWiki\Config\HashConfig;
 use MediaWiki\Extension\Thumbro\Options\TransformOptionsResolver;
+use MediaWiki\FileRepo\File\File;
+use MediaWiki\Media\TransformationalImageHandler;
 use MediaWikiUnitTestCase;
-use TransformationalImageHandler;
 
 /**
  * Tests for TransformOptionsResolver::resolve against the per-input-MIME schema.
@@ -22,7 +22,7 @@ use TransformationalImageHandler;
 class TransformOptionsResolverTest extends MediaWikiUnitTestCase {
 
 	/** The migrated production encode lists (values identical to extension.json). */
-	private const GIF_ENCODE = [
+	private const array GIF_ENCODE = [
 		[
 			'encoder' => 'gif2webp',
 			'when' => [ 'animated' => true, 'alpha' => true, 'underThreshold' => true ],
@@ -38,16 +38,16 @@ class TransformOptionsResolverTest extends MediaWikiUnitTestCase {
 			'options' => [ 'strip' => 'true', 'Q' => '90', 'smart_subsample' => 'true' ],
 		],
 	];
-	private const JPEG_ENCODE = [
+	private const array JPEG_ENCODE = [
 		[
 			'encoder' => 'vips-webp',
 			'options' => [ 'strip' => 'true', 'Q' => '80', 'smart_subsample' => 'false', 'effort' => '6' ],
 		],
 	];
-	private const PNG_ENCODE = [
+	private const array PNG_ENCODE = [
 		[ 'encoder' => 'vips-webp', 'options' => [ 'near_lossless' => 'true', 'Q' => '60', 'strip' => 'true' ] ],
 	];
-	private const WEBP_ENCODE = [
+	private const array WEBP_ENCODE = [
 		[ 'encoder' => 'vips-webp', 'options' => [ 'strip' => 'true', 'Q' => '90', 'smart_subsample' => 'true' ] ],
 	];
 

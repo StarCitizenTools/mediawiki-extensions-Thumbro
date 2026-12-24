@@ -3,9 +3,9 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Options;
 
-use File;
 use MediaWiki\Config\Config;
-use TransformationalImageHandler;
+use MediaWiki\FileRepo\File\File;
+use MediaWiki\Media\TransformationalImageHandler;
 
 /**
  * Resolves whether Thumbro should transform a file and, if so, with which options.

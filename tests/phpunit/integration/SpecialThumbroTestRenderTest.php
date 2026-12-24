@@ -3,17 +3,17 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Tests\Integration;
 
-use File;
-use MediaTransformOutput;
 use MediaWiki\Context\DerivativeContext;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\Thumbro\SpecialThumbroTest;
+use MediaWiki\FileRepo\File\File;
+use MediaWiki\FileRepo\RepoGroup;
+use MediaWiki\Media\MediaTransformOutput;
 use MediaWiki\Output\OutputPage;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\Title\Title;
 use MediaWikiIntegrationTestCase;
 use ReflectionMethod;
-use RepoGroup;
 
 /**
  * Regression test for the comparison-render path of Special:ThumbroTest.

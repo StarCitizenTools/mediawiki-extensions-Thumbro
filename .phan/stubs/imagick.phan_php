@@ -20,6 +20,15 @@ class Imagick {
 	public function readImageBlob( string $image, ?string $filename = null ): bool {
 	}
 
+	public function setFirstIterator(): bool {
+	}
+
+	public function getImage(): Imagick {
+	}
+
+	public function coalesceImages(): Imagick {
+	}
+
 	public function resizeImage(
 		int $columns,
 		int $rows,

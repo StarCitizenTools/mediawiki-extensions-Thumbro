@@ -3,8 +3,6 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Tests\Integration\Backend;
 
-use File;
-use MediaTransformError;
 use MediaWiki\Extension\Thumbro\Backend\BackendRequest;
 use MediaWiki\Extension\Thumbro\Backend\CommandPlan;
 use MediaWiki\Extension\Thumbro\Backend\CommandPlanRunner;
@@ -12,8 +10,10 @@ use MediaWiki\Extension\Thumbro\Image\ExifCommentWriter;
 use MediaWiki\Extension\Thumbro\Options\TransformOptions;
 use MediaWiki\Extension\Thumbro\Shell\ShellCommand;
 use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
+use MediaWiki\FileRepo\File\File;
+use MediaWiki\Media\MediaTransformError;
+use MediaWiki\Media\TransformationalImageHandler;
 use MediaWikiIntegrationTestCase;
-use TransformationalImageHandler;
 
 /**
  * @covers \MediaWiki\Extension\Thumbro\Backend\CommandPlanRunner

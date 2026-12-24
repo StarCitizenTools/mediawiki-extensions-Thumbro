@@ -30,7 +30,7 @@ use MediaWiki\Extension\Thumbro\Bench\ToolLocator;
  */
 class ThumbroVips implements Contender {
 	/** MIMEs whose vips suffixes are derived from extension.json. */
-	private const DERIVED = [ 'image/jpeg', 'image/png', 'image/webp' ];
+	private const array DERIVED = [ 'image/jpeg', 'image/png', 'image/webp' ];
 
 	public function name(): string {
 		return 'thumbro-vips';

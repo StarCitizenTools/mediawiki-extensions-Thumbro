@@ -16,9 +16,6 @@ class MediaResourceTest extends MediaWikiIntegrationTestCase {
 		return [
 			'relative, as Parsoid emits it' => [ './File:Foo_bar.png', 'Foo_bar.png' ],
 			'percent-encoded' => [ './File:Caf%C3%A9_%3F.jpg', 'Café_?.jpg' ],
-			// MW 1.43–1.45 expand `resource` in ExtractBody before ParserOutputPostCacheTransform.
-			'protocol-relative, expanded by ExtractBody' => [ '//example.org/wiki/File:Foo.png', 'Foo.png' ],
-			'absolute' => [ 'https://example.org/File:Foo.png', 'Foo.png' ],
 			'comma in the name' => [ './File:A,_B.png', 'A,_B.png' ],
 		];
 	}
@@ -39,7 +36,8 @@ class MediaResourceTest extends MediaWikiIntegrationTestCase {
 			'not in the File namespace' => [ './Main_Page' ],
 			'empty' => [ '' ],
 			'bare title, not a form Parsoid emits' => [ 'File:Foo.png' ],
-			'trailing slash' => [ '//example.org/wiki/' ],
+			'protocol-relative URL' => [ '//example.org/wiki/File:Foo.png' ],
+			'absolute URL' => [ 'https://example.org/File:Foo.png' ],
 			'invalid title' => [ './File:' ],
 		];
 	}

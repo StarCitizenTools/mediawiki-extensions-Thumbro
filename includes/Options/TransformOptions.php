@@ -12,7 +12,7 @@ namespace MediaWiki\Extension\Thumbro\Options;
  * {@see \MediaWiki\Extension\Thumbro\Backend\EncodePipeline} routes over. The pipeline (not this
  * VO) interprets the entries, so option semantics live with each encoder, not here.
  */
-class TransformOptions {
+readonly class TransformOptions {
 
 	/**
 	 * @param array<string,string> $resizeOptions vips load/resize options
@@ -20,9 +20,9 @@ class TransformOptions {
 	 * @param bool $setComment
 	 */
 	public function __construct(
-		private readonly array $resizeOptions,
-		private readonly array $encodeList,
-		private readonly bool $setComment,
+		private array $resizeOptions,
+		private array $encodeList,
+		private bool $setComment,
 	) {
 	}
 

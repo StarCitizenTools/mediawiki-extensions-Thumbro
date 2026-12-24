@@ -4,8 +4,8 @@ declare( strict_types=1 );
 namespace MediaWiki\Extension\Thumbro\Bench;
 
 class VisualReporter {
-	private const WORST_N = 5;
-	private const CALIBRATION_N = 3;
+	private const int WORST_N = 5;
+	private const int CALIBRATION_N = 3;
 
 	/** @param array<int,array<string,mixed>> $rows */
 	public function write( array $rows, string $outDir ): void {

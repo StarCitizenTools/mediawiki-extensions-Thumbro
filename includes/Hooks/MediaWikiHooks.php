@@ -3,8 +3,6 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Hooks;
 
-use File;
-use MediaTransformOutput;
 use MediaWiki\Config\Config;
 use MediaWiki\Config\ConfigFactory;
 use MediaWiki\Extension\Thumbro\Backend\BackendRequest;
@@ -14,17 +12,17 @@ use MediaWiki\Extension\Thumbro\MediaHandlers;
 use MediaWiki\Extension\Thumbro\Options\TransformOptionsResolver;
 use MediaWiki\Extension\Thumbro\Parsoid\ParsoidPictureWrapper;
 use MediaWiki\Extension\Thumbro\Version\SoftwareVersionProvider;
-use MediaWiki\Hook\BitmapHandlerCheckImageAreaHook;
-use MediaWiki\Hook\BitmapHandlerTransformHook;
-use MediaWiki\Hook\LinkerMakeExternalLinkHook;
-// Moved to MediaWiki\Parser\Hook in MW 1.46, which keeps this name as an alias; this is the
-// one name that resolves on every supported version.
-use MediaWiki\Hook\ParserOutputPostCacheTransformHook;
-use MediaWiki\Hook\SoftwareInfoHook;
+use MediaWiki\FileRepo\File\File;
+use MediaWiki\Linker\Hook\LinkerMakeExternalLinkHook;
 use MediaWiki\MainConfigNames;
+use MediaWiki\Media\Hook\BitmapHandlerCheckImageAreaHook;
+use MediaWiki\Media\Hook\BitmapHandlerTransformHook;
+use MediaWiki\Media\MediaTransformOutput;
+use MediaWiki\Media\TransformationalImageHandler;
+use MediaWiki\Parser\Hook\ParserOutputPostCacheTransformHook;
 use MediaWiki\Parser\ParserOutput;
 use MediaWiki\Shell\Shell;
-use TransformationalImageHandler;
+use MediaWiki\Specials\Hook\SoftwareInfoHook;
 
 class MediaWikiHooks implements
 	BitmapHandlerTransformHook,
@@ -158,8 +156,8 @@ class MediaWikiHooks implements
 		if ( $this->config->get( 'ThumbroEnabled' ) !== true ) {
 			return;
 		}
-		// Legacy output already has the wrapper, from toHtml(). ParsoidParser sets this on every
-		// supported MediaWiki version, and core's own output stages use it to tell the two apart.
+		// Legacy output already has the wrapper, from toHtml(). ParsoidParser sets this, and
+		// core's own output stages use it to tell the two apart.
 		if ( $parserOutput->getExtensionData( 'core:parsoid-version' ) === null ) {
 			return;
 		}
