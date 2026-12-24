@@ -37,7 +37,7 @@ php tests/bench/benchmark.php --mime=image/gif --visual      # one MIME + contac
 Outputs `results.json`, a printed table, and (with `--visual`) `visual/index.html`.
 Animation runs are slow (metric is per-frame ~0.6 s).
 
-JPEG and static WebP sources have two Thumbro contenders: `thumbro-vips` (the default WebP) and
+JPEG, PNG and static WebP sources have two Thumbro contenders: `thumbro-vips` (the default WebP) and
 `thumbro-avif` (opt-in, see `$wgThumbroFormats`). Each has its own summary line. `bin/sweep-avif.php`
 compares AVIF settings with that WebP.
 

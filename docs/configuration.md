@@ -9,7 +9,7 @@ The formats thumbnails are made in (`webp` or `avif`), keyed by the file type of
 
 Each value is a list, most preferred first. The last one is the fallback, which every visitor must be able to view. See [AVIF thumbnails](avif.md) before you add `avif`.
 
-If the fallback cannot be used, Thumbro uses WebP instead. To use `avif` as the fallback for a file type, its [`$wgThumbroOptions`](#wgthumbrooptions) entry needs a `vips-avif` encoder without `when`, and no `minArea` or `maxArea`. By default, only JPEG has that.
+If the fallback cannot be used, Thumbro uses WebP instead. To use `avif` as the fallback for a file type, its [`$wgThumbroOptions`](#wgthumbrooptions) entry needs a `vips-avif` encoder without `when`, and no `minArea` or `maxArea`. By default, only JPEG and PNG have that.
 
 Default:
 ```php

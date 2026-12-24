@@ -69,7 +69,58 @@ outright (40–50% smaller). The trade-offs are content outside its strength —
 **Performance:** all cells well under the hard caps (peak RSS ≤ ~85 MB, wall time < 0.5 s)
 — near-lossless raises peak RSS at small sizes. Generation cost is paid once and cached.
 
+## AVIF (opt-in)
+
+Used when `$wgThumbroFormats` asks for AVIF, by the `vips-avif` entry of the same `encode` list:
+
+```json
+{ "strip": "true", "Q": "92", "effort": "4", "subsample_mode": "off" }
+```
+
+| Image · width | ImageMagick | Thumbro WebP | Thumbro AVIF | AVIF vs WebP | Gate |
+| --- | --- | --- | --- | --- | --- |
+| logo-transparent · 180px | 25.2 KB / 91.3 | 14.4 KB / 94.3 | 14.1 KB / 92.8 | 2% smaller | ✅ win |
+| logo-transparent · 250px | 42.5 KB / 92.7 | 22.5 KB / 89.2 | 20.2 KB / 88.9 | 10% smaller | ~ trade-off |
+| logo-transparent · 400px | 87.3 KB / 92.9 | 41.9 KB / 95.6 | 32.4 KB / 95.0 | 23% smaller | ✅ win |
+| flat-graphic · 180px | 3.0 KB / 87.4 | 3.3 KB / 96.0 | 8.8 KB / 95.6 | 169% larger | ~ trade-off |
+| flat-graphic · 250px | 2.9 KB / 89.5 | 3.5 KB / 86.1 | 8.4 KB / 86.0 | 144% larger | ✗ loss |
+| flat-graphic · 400px | 3.6 KB / 83.6 | 3.4 KB / 91.9 | 10.1 KB / 91.0 | 197% larger | ~ trade-off |
+| screenshot-ui · 180px | 16.5 KB / 85.1 | 9.0 KB / 88.2 | 7.1 KB / 85.7 | 21% smaller | ✅ win |
+| screenshot-ui · 250px | 27.8 KB / 82.8 | 15.0 KB / 93.3 | 11.5 KB / 92.1 | 23% smaller | ✅ win |
+| screenshot-ui · 400px | 58.0 KB / 83.7 | 29.6 KB / 85.1 | 22.5 KB / 85.2 | 24% smaller | ✅ win |
+| screenshot-gaming · 180px | 38.0 KB / 88.8 | 19.1 KB / 76.5 | 13.9 KB / 72.3 | 28% smaller | ~ trade-off |
+| screenshot-gaming · 250px | 72.8 KB / 93.6 | 35.3 KB / 84.5 | 25.7 KB / 83.6 | 27% smaller | ~ trade-off |
+| screenshot-gaming · 400px | 184.6 KB / 91.9 | 87.3 KB / 93.8 | 63.6 KB / 93.3 | 27% smaller | ✅ win |
+
+**Tally vs ImageMagick: 6 win · 5 trade-off · 1 loss** (WebP on the same machine: 7 · 4 · 1). Summed over
+the twelve cells, AVIF is **16% smaller than Thumbro's WebP**, or 23% without flat-graphic. Measured
+2026-12-23 on Debian 13 (libvips 8.16.1, ImageMagick 7.1.1), so the ImageMagick and WebP numbers
+differ slightly from the table above.
+
+- **Why full chroma (`subsample_mode=off`).** Subsampling blurs the coloured edges of graphics: at Q80 it
+  costs up to 63 points against the WebP. JPEG sources do not need this.
+- **Why Q92.** Q90 is 22% smaller than the WebP but drops 6.4 points on screenshot-gaming at 180px and
+  3.3 on screenshot-ui. Q94 stays within 2 points everywhere but saves only 8%, too little for its cost.
+  (Q93 gives the same files as Q94.) 10-bit gave about the same size for the same quality, and lossless is twice the size.
+- **Accepted: screenshot-gaming at 180px, 4.2 points below the WebP**, past the gate's 3-point tolerance.
+  Every other cell is within it. The two look the same at 3× zoom, and photographic PNGs are already an
+  accepted trade-off of the WebP profile.
+- **Accepted: flat-graphic is 2.4–3× the size of the WebP**, about 5–7 KB more. This is the loss, a GD
+  floor breach at 250px, and two of the trade-offs. AVIF has no palette or near-lossless mode to match
+  WebP on few-colour graphics. The larger savings on other PNGs outweigh it, but a wiki whose PNGs are
+  mostly such graphics should keep PNG on WebP (`docs/avif.md` says how).
+- **Accepted: the other trade-offs** (logo at 250px, screenshot-gaming at 180/250px) are also trade-offs
+  of the WebP profile, for the same reasons.
+- **Accepted cost: CPU time.** Median of 7 runs, resize included: 1.2–2.1× the WebP at 250–400px, and
+  2–6× at 1280px (5.7 s against 0.9 s for screenshot-gaming, with a wall time of 0.9 s for both). All
+  cells stay well under the hard caps.
+- **Other PNG kinds.** 16-bit, greyscale, palette and semi-transparent PNGs all come out as 8-bit AVIF,
+  with alpha nearly unchanged (within 3 of 255 at Q94). Greyscale files were slightly larger than the WebP.
+
 ## History
+
+- **2026-12-23 — AVIF Q92, effort 4, full chroma added as opt-in.** The WebP profile is unchanged and
+  stays the default.
 
 - **2026-06-07 — cwebp evaluated, vips-webp kept.** Phase 2 swept libwebp `cwebp` for static
   raster; on PNG cwebp loses badly (catastrophic on screenshots/line-art, and cannot reach IM
@@ -81,4 +132,5 @@ outright (40–50% smaller). The trade-offs are content outside its strength —
 
 ## Reproduce
 
-`php tests/bench/benchmark.php --mime=image/png` (see `tests/bench/README.md`).
+`php tests/bench/benchmark.php --mime=image/png` (see `tests/bench/README.md`). Parameter
+exploration for AVIF: `php tests/bench/bin/sweep-avif.php`.

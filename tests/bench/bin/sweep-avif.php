@@ -4,7 +4,7 @@ declare( strict_types=1 );
 /**
  * AVIF parameter sweep (research tool, NOT the acceptance gate).
  *
- * Encodes the JPEG and static WebP fixtures to AVIF across a grid of heifsave options and scores
+ * Encodes the JPEG, PNG and static WebP fixtures to AVIF across a grid of heifsave options and scores
  * each with the gate's own plumbing, next to the WebP thumbnail Thumbro makes by default. AVIF is
  * only worth offering where it beats that WebP. It gives no verdict: record the choice in
  * docs/encoding/, write it into extension.json and prove it with benchmark.php.
@@ -45,9 +45,28 @@ $fixtures = [
 	[ 'photo.webp', 'image/webp', [ 180, 250, 400 ] ],
 	// Stress: only its time and memory matter.
 	[ 'huge.jpg', 'image/jpeg', [ 1280 ] ],
+	[ 'logo-transparent.png', 'image/png', [ 180, 250, 400 ] ],
+	[ 'flat-graphic.png', 'image/png', [ 180, 250, 400 ] ],
+	[ 'screenshot-ui.png', 'image/png', [ 180, 250, 400 ] ],
+	[ 'screenshot-gaming.png', 'image/png', [ 180, 250, 400 ] ],
 ];
-$qualities = [ 50, 55, 60, 65, 70 ];
-$efforts = [ 4, 6 ];
+
+$photoGrid = [];
+foreach ( [ 4, 6 ] as $effort ) {
+	foreach ( [ 50, 55, 60, 65, 70 ] as $q ) {
+		$photoGrid[] = [ 'Q' => $q, 'effort' => $effort ];
+	}
+}
+// Graphics have sharp coloured edges, which chroma subsampling blurs. libvips subsamples below Q90.
+$graphicsGrid = [ [ 'Q' => 60, 'effort' => 4 ], [ 'Q' => 80, 'effort' => 4 ] ];
+foreach ( [ 60, 70, 80, 85, 90, 92, 94, 96 ] as $q ) {
+	$graphicsGrid[] = [ 'Q' => $q, 'effort' => 4, 'subsample_mode' => 'off' ];
+}
+foreach ( [ 85, 90, 92, 94 ] as $q ) {
+	$graphicsGrid[] = [ 'Q' => $q, 'effort' => 4, 'subsample_mode' => 'off', 'bitdepth' => 10 ];
+}
+$graphicsGrid[] = [ 'Q' => 90, 'effort' => 6, 'subsample_mode' => 'off' ];
+$graphicsGrid[] = [ 'lossless' => 'true', 'effort' => 4 ];
 
 $vips = ToolLocator::require( 'vipsthumbnail', 'libvips-tools' );
 ToolLocator::require( Ssimulacra2::$bin, 'tests/bench/bin/install-ssimulacra2.sh' );
@@ -68,7 +87,7 @@ foreach ( $fixtures as [ $file, $mime, $widths ] ) {
 		if ( !is_dir( $dir ) ) {
 			mkdir( $dir, 0777, true );
 		}
-		printf( "\n## %s @%dpx\n  %-14s %8s %7s %7s %8s %6s\n",
+		printf( "\n## %s @%dpx\n  %-34s %8s %7s %7s %8s %6s\n",
 			$file, $w, 'config', 'bytes', 'vs WebP', 'SSIM2', 'time', 'RSS' );
 
 		$webp = ( new ThumbroVips() )->run( $src, $mime, $w, $dir );
@@ -78,22 +97,21 @@ foreach ( $fixtures as [ $file, $mime, $widths ] ) {
 		}
 		$results = [ 'webp' => [ $webp->bytes, $score( $src, $webp->thumbPath, $dir ),
 			$webp->wallMs, $webp->peakRssKb ] ];
-		foreach ( $efforts as $effort ) {
-			foreach ( $qualities as $q ) {
-				$dst = "$dir/q{$q}_e$effort.avif";
-				$suffix = ThumbroVips::makeOptions( [ 'strip' => 'true', 'Q' => $q, 'effort' => $effort ] );
-				$proc = Subprocess::run( [ $vips, $src, '--size', $w . 'x100000', '-o', $dst . $suffix ] );
-				if ( !$proc->ok() || !is_file( $dst ) ) {
-					fwrite( STDERR, "  Q=$q effort=$effort failed: {$proc->stderr}\n" );
-					continue;
-				}
-				$results["Q=$q effort=$effort"] = [
-					filesize( $dst ), $score( $src, $dst, $dir ), $proc->wallMs, $proc->peakRssKb
-				];
+		foreach ( $mime === 'image/png' ? $graphicsGrid : $photoGrid as $options ) {
+			$config = trim( ThumbroVips::makeOptions( $options ), '[]' );
+			$dst = "$dir/" . strtr( $config, '=,', '-_' ) . '.avif';
+			$suffix = ThumbroVips::makeOptions( [ 'strip' => 'true' ] + $options );
+			$proc = Subprocess::run( [ $vips, $src, '--size', $w . 'x100000', '-o', $dst . $suffix ] );
+			if ( !$proc->ok() || !is_file( $dst ) ) {
+				fwrite( STDERR, "  $config failed: {$proc->stderr}\n" );
+				continue;
 			}
+			$results[$config] = [
+				filesize( $dst ), $score( $src, $dst, $dir ), $proc->wallMs, $proc->peakRssKb
+			];
 		}
 		foreach ( $results as $config => [ $bytes, $quality, $ms, $rss ] ) {
-			printf( "  %-14s %8d %+6d%% %7.1f %5.0f ms %3d MB\n", $config, $bytes,
+			printf( "  %-34s %8d %+6d%% %7.1f %5.0f ms %3d MB\n", $config, $bytes,
 				(int)round( ( $bytes / $webp->bytes - 1 ) * 100 ), $quality, $ms, (int)round( $rss / 1024 ) );
 			$rows[] = [ 'fixture' => $file, 'width' => $w, 'config' => $config, 'bytes' => $bytes,
 				'ssimulacra2' => $quality, 'wall_ms' => round( $ms, 1 ), 'peak_rss_kb' => $rss ];

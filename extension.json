@@ -199,6 +199,15 @@
 								"Q": "60",
 								"strip": "true"
 							}
+						},
+						{
+							"encoder": "vips-avif",
+							"options": {
+								"strip": "true",
+								"Q": "92",
+								"effort": "4",
+								"subsample_mode": "off"
+							}
 						}
 					]
 				},

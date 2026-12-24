@@ -19,7 +19,7 @@ class ThumbroAvifTest extends MediaWikiUnitTestCase {
 
 		$this->assertTrue( $contender->applies( 'image/jpeg' ) );
 		$this->assertTrue( $contender->applies( 'image/webp' ) );
-		$this->assertFalse( $contender->applies( 'image/png' ) );
+		$this->assertTrue( $contender->applies( 'image/png' ) );
 		$this->assertFalse( $contender->applies( 'image/gif' ) );
 	}
 

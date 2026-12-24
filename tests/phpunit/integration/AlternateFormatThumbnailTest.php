@@ -37,6 +37,7 @@ class AlternateFormatThumbnailTest extends MediaWikiIntegrationTestCase {
 		$this->importFileToTestRepo( self::CORPUS . 'photo.webp', 'Photo.webp' );
 		$this->importFileToTestRepo( self::CORPUS . 'anim.webp', 'Anim.webp' );
 		$this->importFileToTestRepo( self::CORPUS . 'flat-graphic.png', 'Graphic.png' );
+		$this->importFileToTestRepo( self::CORPUS . 'anim-opaque.gif', 'Anim.gif' );
 	}
 
 	public static function tearDownAfterClass(): void {
@@ -141,7 +142,8 @@ class AlternateFormatThumbnailTest extends MediaWikiIntegrationTestCase {
 			'JPEG' => [ 'Photo.jpg', $both, true ],
 			'static WebP' => [ 'Photo.webp', $both, true ],
 			'animated WebP' => [ 'Anim.webp', $both, false ],
-			'PNG: no AVIF entry in its encode list' => [ 'Graphic.png', $both, false ],
+			'PNG' => [ 'Graphic.png', $both, true ],
+			'GIF: no AVIF entry in its encode list' => [ 'Anim.gif', $both, false ],
 			'not configured' => [ 'Photo.jpg', [ 'default' => [ 'webp' ] ], false ],
 			'only as the fallback' => [ 'Photo.jpg', [ 'default' => [ 'avif' ] ], false ],
 		];

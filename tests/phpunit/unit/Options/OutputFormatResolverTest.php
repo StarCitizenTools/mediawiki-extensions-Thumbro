@@ -161,7 +161,7 @@ class OutputFormatResolverTest extends MediaWikiUnitTestCase {
 
 		$this->assertSame( OutputFormat::Avif, $resolver->fallbackFormat( 'image/jpeg' ) );
 		$this->assertSame( OutputFormat::Webp, $resolver->fallbackFormat( 'image/gif' ) );
-		$this->assertSame( OutputFormat::Webp, $resolver->fallbackFormat( 'image/png' ) );
+		$this->assertSame( OutputFormat::Avif, $resolver->fallbackFormat( 'image/png' ) );
 		$this->assertSame(
 			[ OutputFormat::Avif, OutputFormat::Webp ], $resolver->formatsFor( 'image/webp' )
 		);

@@ -195,9 +195,9 @@ WIKITEXT;
 		$parsoid = $this->thumbroMarkup( $this->render( true, $wikitext ) );
 
 		$this->assertCount( 6, $legacy );
-		$this->assertCount( 4, array_filter(
+		$this->assertCount( 5, array_filter(
 			$legacy, static fn ( $i ) => ( $i['sources'][0]['type'] ?? null ) === 'image/avif'
-		), 'every image but the native-size one and the PNG offers AVIF' );
+		), 'every image but the native-size one offers AVIF' );
 		$this->assertSame( $legacy, $parsoid );
 	}
 
