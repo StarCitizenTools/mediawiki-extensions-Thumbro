@@ -5,7 +5,7 @@ namespace MediaWiki\Extension\Thumbro\Parsoid;
 
 use MediaWiki\Extension\Thumbro\Linker\CrawlerAnchor;
 use MediaWiki\Extension\Thumbro\MediaHandlers;
-use RepoGroup;
+use MediaWiki\FileRepo\RepoGroup;
 use Wikimedia\Parsoid\DOM\Document;
 use Wikimedia\Parsoid\DOM\DocumentFragment;
 use Wikimedia\Parsoid\DOM\Element;
@@ -79,11 +79,8 @@ class CrawlerAnchorProcessor extends DOMProcessor {
 				continue;
 			}
 
-			// Parsoid's DOM\Document is a class_alias, so this is a no-op at runtime; the
-			// check narrows the type for static analysis, which resolves the alias
-			// differently across the supported MediaWiki versions.
 			$doc = $img->ownerDocument;
-			if ( !$doc instanceof Document ) {
+			if ( !$doc ) {
 				continue;
 			}
 
@@ -151,11 +148,6 @@ class CrawlerAnchorProcessor extends DOMProcessor {
 	 * @return string|null
 	 */
 	private function resolveSourceUrl( string $resource ): ?string {
-		// Parsoid's spec form for `resource` during the parse is a relative title. Anything
-		// else is not something this pass should guess at.
-		if ( !str_starts_with( $resource, './' ) ) {
-			return null;
-		}
 		$title = MediaResource::fileTitle( $resource );
 		if ( !$title ) {
 			return null;

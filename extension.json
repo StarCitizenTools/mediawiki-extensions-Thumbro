@@ -10,7 +10,7 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "media",
 	"requires": {
-		"MediaWiki": ">= 1.43.0"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"AutoloadNamespaces": {
 		"MediaWiki\\Extension\\Thumbro\\": "includes/"
@@ -30,9 +30,7 @@
 				"Thumbro.EncodePipeline",
 				"RepoGroup",
 				"TempFSFileFactory",
-				"UrlUtils",
-				"PermissionManager",
-				"GroupPermissionsLookup"
+				"UrlUtils"
 			]
 		}
 	},

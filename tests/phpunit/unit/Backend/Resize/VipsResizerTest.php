@@ -16,7 +16,7 @@ use Wikimedia\FileBackend\FSFile\TempFSFile;
  */
 class VipsResizerTest extends MediaWikiUnitTestCase {
 
-	private const TEMP_GIF = '/tmp/thumbro_test.gif';
+	private const string TEMP_GIF = '/tmp/thumbro_test.gif';
 
 	private function factory(): ShellCommandFactory {
 		$tempFile = $this->createMock( TempFSFile::class );

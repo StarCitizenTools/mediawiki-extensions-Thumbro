@@ -3,12 +3,12 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Tests\Integration\MediaHandlers;
 
-use File;
-use MediaHandlerState;
 use MediaWiki\Extension\Thumbro\Image\OrientationDetector;
 use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroPNGHandler;
 use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroWebPHandler;
+use MediaWiki\FileRepo\File\File;
 use MediaWiki\MainConfigNames;
+use MediaWiki\Media\MediaHandlerState;
 use MediaWikiIntegrationTestCase;
 
 /**
@@ -24,7 +24,7 @@ use MediaWikiIntegrationTestCase;
  */
 class ThumbroExifOrientationTest extends MediaWikiIntegrationTestCase {
 
-	private const DATA_DIR = __DIR__ . '/../../data';
+	private const string DATA_DIR = __DIR__ . '/../../data';
 
 	protected function setUp(): void {
 		parent::setUp();

@@ -3,9 +3,9 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Backend;
 
-use MediaTransformOutput;
 use MediaWiki\Extension\Thumbro\Image\ExifCommentWriter;
 use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
+use MediaWiki\Media\MediaTransformOutput;
 
 /**
  * Executes the {@see CommandPlan} produced by the {@see EncodePipeline}: runs each command,
@@ -49,9 +49,11 @@ class CommandPlanRunner {
 		$mto = new ThumbroThumbnailImage(
 			$request->getFile(),
 			$request->dstUrl(),
-			$request->clientWidth(),
-			$request->clientHeight(),
-			$request->dstPath()
+			$request->dstPath(),
+			[
+				'width' => $request->clientWidth(),
+				'height' => $request->clientHeight(),
+			]
 		);
 
 		return false;

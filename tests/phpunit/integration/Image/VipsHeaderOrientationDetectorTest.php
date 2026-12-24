@@ -19,7 +19,7 @@ use MediaWikiIntegrationTestCase;
 class VipsHeaderOrientationDetectorTest extends MediaWikiIntegrationTestCase {
 	use VipsHeaderProbeTestTrait;
 
-	private const DATA_DIR = __DIR__ . '/../../data';
+	private const string DATA_DIR = __DIR__ . '/../../data';
 
 	/** @var string[] Stub directories to remove in tearDown (survives assertion failures). */
 	private array $stubDirs = [];

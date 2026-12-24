@@ -20,7 +20,7 @@ namespace MediaWiki\Extension\Thumbro\Bench;
 class WebpProbe {
 
 	/** Animation bit in the VP8X flags byte. */
-	private const ANIM_FLAG = 0x02;
+	private const int ANIM_FLAG = 0x02;
 
 	public static function isAnimated( string $path ): bool {
 		// phpcs:ignore Generic.PHP.NoSilencedErrors.Discouraged -- fopen warns on a missing file; the false return is handled

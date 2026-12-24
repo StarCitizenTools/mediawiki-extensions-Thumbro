@@ -79,6 +79,7 @@ jobs:
     if: needs.changes.outputs.php == 'true'
     uses: StarCitizenTools/mediawiki-ci-workflows/.github/workflows/analyze-php.yml@main
     with:
+      mw-branch: REL1_47
       project-type: extension
       project-name: Thumbro
       runner: ubuntu-24.04-arm
@@ -88,6 +89,12 @@ jobs:
     if: needs.changes.outputs.php == 'true'
     uses: StarCitizenTools/mediawiki-ci-workflows/.github/workflows/test-php.yml@main
     with:
+      matrix: >
+        [
+          {"mw": "REL1_47", "php": "8.3", "coverage": "xdebug", "experimental": false},
+          {"mw": "REL1_47", "php": "8.5", "coverage": "none", "experimental": false},
+          {"mw": "master", "php": "8.6", "coverage": "none", "experimental": true}
+        ]
       project-type: extension
       project-name: Thumbro
       runner: ubuntu-24.04-arm

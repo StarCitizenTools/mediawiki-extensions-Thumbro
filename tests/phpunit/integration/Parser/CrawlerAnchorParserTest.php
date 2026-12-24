@@ -5,11 +5,11 @@ namespace MediaWiki\Extension\Thumbro\Tests\Integration\Parser;
 
 use Generator;
 use MediaWiki\Extension\Thumbro\Tests\TransformLaterJpegHandler;
+use MediaWiki\Tests\Common\Parser\ParserTestRunner;
+use MediaWiki\Tests\Common\Parser\PhpunitTestRecorder;
 use MediaWikiCoversValidator;
 use MediaWikiIntegrationTestCase;
-use ParserTestRunner;
 use PHPUnit\Framework\TestCase;
-use PhpunitTestRecorder;
 use TestUserRegistry;
 use Wikimedia\Parsoid\ParserTests\Test as ParserTest;
 use Wikimedia\Parsoid\ParserTests\TestFileReader;
@@ -27,8 +27,8 @@ use Wikimedia\ScopedCallback;
  * tests/parser: core's own parser test suites read every file there, with the mock
  * handlers, and would fail on the Thumbro markup.
  *
- * The rest follows what core does for an extension's parser test files (ParserTestFileTrait
- * from MediaWiki 1.47, suite classes before). Core's version only runs from core's
+ * The rest follows what core does for an extension's parser test files (ParserTestFileTrait).
+ * Core's version only runs from core's
  * phpunit.xml suites, not when PHPUnit is given this extension's path, as CI does.
  *
  * @group large
@@ -41,17 +41,13 @@ use Wikimedia\ScopedCallback;
 class CrawlerAnchorParserTest extends TestCase {
 	use MediaWikiCoversValidator;
 
-	private const FILE = __DIR__ . '/crawlerAnchor.txt';
+	private const string FILE = __DIR__ . '/crawlerAnchor.txt';
 
 	/**
-	 * Settings that make the HTML differ between the supported MediaWiki versions, pinned so
-	 * the expected output is the same on all of them:
-	 * - MediaWiki 1.43 adds a 1.5x srcset density that later versions dropped.
-	 * - Parsoid adds loading="lazy" only from MediaWiki 1.47, where it became the default.
-	 * - SVG files are served as SVG by default from 1.47, but the parser test runner's mock
-	 *   SVG handler on 1.43 always rasterizes them.
+	 * Optional features that add to the media HTML (srcset, loading="lazy", SVGs served as SVG),
+	 * switched off so the expected output holds only what the tests are about.
 	 */
-	private const SETTINGS = [
+	private const array SETTINGS = [
 		'wgResponsiveImages' => false,
 		'wgNativeImageLazyLoading' => false,
 		'wgSVGNativeRendering' => false,

@@ -12,7 +12,7 @@ class Reporter {
 	}
 
 	/** Plain-language labels for the gate's soft-budget flags. */
-	private const FLAG_LABELS = [
+	private const array FLAG_LABELS = [
 		'memory-regression' => 'more memory',
 		'time-regression' => 'slower',
 	];

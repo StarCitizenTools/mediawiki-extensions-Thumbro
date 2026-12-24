@@ -9,10 +9,9 @@ use MediaWiki\Extension\Thumbro\Linker\CrawlerAnchor;
 use MediaWiki\Extension\Thumbro\Linker\PictureSource;
 use MediaWiki\HookContainer\HookRunner;
 use MediaWiki\Html\Html;
-use MediaWiki\MainConfigNames;
+use MediaWiki\Media\ThumbnailImage;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Title\Title;
-use ThumbnailImage;
 
 /**
  * Override MW core ThumbnailImage class
@@ -24,48 +23,13 @@ class ThumbroThumbnailImage extends ThumbnailImage {
 	 * @inheritDoc
 	 */
 	public function toHtml( $options = [] ) {
-		$services = MediaWikiServices::getInstance();
-		$mainConfig = $services->getMainConfig();
-		$nativeImageLazyLoading = $mainConfig->get( MainConfigNames::NativeImageLazyLoading );
-		// MainConfigNames::ParserEnableLegacyMediaDOM was removed in MW 1.45. Reference the config
-		// name as a string and guard with has() so 1.43/1.44 still honor the setting and 1.45+
-		// falls back to the (now hardcoded) non-legacy behavior.
-		$enableLegacyMediaDOM = $mainConfig->has( 'ParserEnableLegacyMediaDOM' )
-			&& $mainConfig->get( 'ParserEnableLegacyMediaDOM' );
-
 		if ( func_num_args() === 2 ) {
 			throw new InvalidArgumentException( __METHOD__ . ' called in the old style' );
 		}
 
 		$query = $options['desc-query'] ?? '';
 
-		$attribs = [];
-
-		// An empty alt indicates an image is not a key part of the content and
-		// that non-visual browsers may omit it from rendering.  Only set the
-		// parameter if it's explicitly requested.
-		if ( isset( $options['alt'] ) ) {
-			$attribs['alt'] = $options['alt'];
-		}
-
-		// Description links get the mw-file-description class and link
-		// to the file description page, making the resource redundant
-		if (
-			!$enableLegacyMediaDOM &&
-			isset( $options['magnify-resource'] ) &&
-			!( $options['desc-link'] ?? false )
-		) {
-			$attribs['resource'] = $options['magnify-resource'];
-		}
-
-		$attribs += [
-			'src' => $this->url,
-			'decoding' => 'async',
-		];
-
-		if ( $options['loading'] ?? $nativeImageLazyLoading ) {
-			$attribs['loading'] = $options['loading'] ?? 'lazy';
-		}
+		$attribs = $this->getAttribs( $options );
 
 		if ( !empty( $options['custom-url-link'] ) ) {
 			$linkAttribs = [ 'href' => $options['custom-url-link'] ];
@@ -97,40 +61,12 @@ class ThumbroThumbnailImage extends ThumbnailImage {
 		} else {
 			$linkAttribs = false;
 			if ( !empty( $options['title'] ) ) {
-				if ( $enableLegacyMediaDOM ) {
-					$attribs['title'] = $options['title'];
-				} else {
-					$linkAttribs = [ 'title' => $options['title'] ];
-				}
+				$linkAttribs = [ 'title' => $options['title'] ];
 			}
 		}
 
-		if ( empty( $options['no-dimensions'] ) ) {
-			$attribs['width'] = $this->width;
-			$attribs['height'] = $this->height;
-		}
-		if ( !empty( $options['valign'] ) ) {
-			$attribs['style'] = "vertical-align: {$options['valign']}";
-		}
-		if ( !empty( $options['img-class'] ) ) {
-			$attribs['class'] = $options['img-class'];
-		}
-		if ( isset( $options['override-height'] ) ) {
-			$attribs['height'] = $options['override-height'];
-		}
-		if ( isset( $options['override-width'] ) ) {
-			$attribs['width'] = $options['override-width'];
-		}
-
-		// Additional densities for responsive images, if specified.
-		// If any of these urls is the same as src url, it'll be excluded.
-		$responsiveUrls = array_diff( $this->responsiveUrls, [ $this->url ] );
-		if ( $responsiveUrls ) {
-			$attribs['srcset'] = Html::srcSet( $responsiveUrls );
-		}
-
 		// MODIFIED
-		$hookContainer = $services->getHookContainer();
+		$hookContainer = MediaWikiServices::getInstance()->getHookContainer();
 
 		( new HookRunner( $hookContainer ) )
 			->onThumbnailBeforeProduceHTML( $this, $attribs, $linkAttribs );

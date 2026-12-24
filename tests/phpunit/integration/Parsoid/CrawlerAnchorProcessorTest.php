@@ -3,13 +3,13 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Tests\Integration\Parsoid;
 
-use File;
-use MediaHandler;
 use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroPNGHandler;
 use MediaWiki\Extension\Thumbro\Parsoid\CrawlerAnchorProcessor;
+use MediaWiki\FileRepo\File\File;
+use MediaWiki\FileRepo\RepoGroup;
+use MediaWiki\Media\MediaHandler;
+use MediaWiki\Media\SvgHandler;
 use MediaWikiIntegrationTestCase;
-use RepoGroup;
-use SvgHandler;
 use Wikimedia\Parsoid\Ext\ParsoidExtensionAPI;
 use Wikimedia\Parsoid\Utils\DOMCompat;
 use Wikimedia\Parsoid\Utils\DOMUtils;
@@ -32,25 +32,25 @@ use Wikimedia\Parsoid\Utils\DOMUtils;
  */
 class CrawlerAnchorProcessorTest extends MediaWikiIntegrationTestCase {
 
-	private const SOURCE_URL = '/w/images/a/a9/PdImg.png';
+	private const string SOURCE_URL = '/w/images/a/a9/PdImg.png';
 
-	private const THUMB = '<figure typeof="mw:File/Thumb">'
+	private const string THUMB = '<figure typeof="mw:File/Thumb">'
 		. '<a href="./File:PdImg.png" class="mw-file-description">'
 		. '<img resource="./File:PdImg.png" src="/w/images/thumb/a/a9/PdImg.png/300px-PdImg.png.webp"'
 		. ' class="mw-file-element"/></a><figcaption>cap</figcaption></figure>';
 
-	private const LINK_PAGE = '<span typeof="mw:File">'
+	private const string LINK_PAGE = '<span typeof="mw:File">'
 		. '<a href="./Main_Page" title="Main Page">'
 		. '<img resource="./File:PdImg.png" src="/w/images/thumb/a/a9/PdImg.png/200px-PdImg.png.webp"'
 		. ' class="mw-file-element"/></a></span>';
 
-	private const LINK_NONE = '<span typeof="mw:File"><span>'
+	private const string LINK_NONE = '<span typeof="mw:File"><span>'
 		. '<img resource="./File:PdImg.png" src="/w/images/thumb/a/a9/PdImg.png/200px-PdImg.png.webp"'
 		. ' class="mw-file-element"/></span></span>';
 
 	// Gallery: media sits inside <li class="gallerybox"><div class="thumb">, and Parsoid uses
 	// the same span[typeof=mw:File] wrapper it uses elsewhere. Captured from a live wiki.
-	private const GALLERY = '<ul class="gallery mw-gallery-traditional" typeof="mw:Extension/gallery">'
+	private const string GALLERY = '<ul class="gallery mw-gallery-traditional" typeof="mw:Extension/gallery">'
 		. '<li class="gallerybox" style="width: 155px;"><div class="thumb" style="width: 150px;">'
 		. '<span typeof="mw:File">'
 		. '<a href="./File:PdImg.png" class="mw-file-description" title="first">'
@@ -65,14 +65,14 @@ class CrawlerAnchorProcessorTest extends MediaWikiIntegrationTestCase {
 		. '</a></span></div><div class="gallerytext">second</div></li></ul>';
 
 	// Template-generated media: Parsoid PREPENDS to typeof, so mw:File is not the first token.
-	private const TRANSCLUDED = '<figure typeof="mw:Transclusion mw:File/Thumb" about="#mwt1">'
+	private const string TRANSCLUDED = '<figure typeof="mw:Transclusion mw:File/Thumb" about="#mwt1">'
 		. '<a href="./File:PdImg.png" class="mw-file-description">'
 		. '<img resource="./File:PdImg.png" src="/w/images/thumb/a/a9/PdImg.png/300px-PdImg.png.webp"'
 		. ' class="mw-file-element"/></a></figure>';
 
 	// [https://example.org [[File:PdImg.png|link=]] text]: the media sits inside the external
 	// link. Captured from a live wiki.
-	private const IN_EXTLINK = '<p><a rel="mw:ExtLink nofollow" href="https://example.org/wrap"'
+	private const string IN_EXTLINK = '<p><a rel="mw:ExtLink nofollow" href="https://example.org/wrap"'
 		. ' class="external text"><span typeof="mw:File"><span>'
 		. '<img resource="./File:PdImg.png" src="/w/images/thumb/a/a9/PdImg.png/50px-PdImg.png.webp"'
 		. ' class="mw-file-element"/></span></span> Wrapped text</a></p>';

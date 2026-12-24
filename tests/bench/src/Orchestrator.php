@@ -22,7 +22,7 @@ class Orchestrator {
 	 * A baseline with no entry defaults to 'floor' (guard-only), so a forgotten role never
 	 * silently turns a new baseline into a release gate.
 	 */
-	private const BASELINE_ROLE = [ 'im' => 'binding', 'gd' => 'floor' ];
+	private const array BASELINE_ROLE = [ 'im' => 'binding', 'gd' => 'floor' ];
 
 	public function __construct() {
 		$this->baselines = [ new ImageMagickBaseline(), new GdBaseline() ];

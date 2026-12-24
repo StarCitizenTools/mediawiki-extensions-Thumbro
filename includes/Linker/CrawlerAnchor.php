@@ -22,13 +22,13 @@ use MediaWiki\Html\Html;
 class CrawlerAnchor {
 
 	/** Class marking the anchor; matched by the stripper and the injector's idempotency check. */
-	public const CLASS_NAME = 'mw-file-source';
+	public const string CLASS_NAME = 'mw-file-source';
 
 	/** Text of the anchor's comment payload, without the delimiters. */
-	public const COMMENT_TEXT = ' Image link for Crawlers ';
+	public const string COMMENT_TEXT = ' Image link for Crawlers ';
 
 	/** Sole content of the anchor — it has no text, so it renders at zero size. */
-	public const CONTENT = '<!--' . self::COMMENT_TEXT . '-->';
+	public const string CONTENT = '<!--' . self::COMMENT_TEXT . '-->';
 
 	/**
 	 * The anchor's attributes. Both emitting paths build from this array — the string

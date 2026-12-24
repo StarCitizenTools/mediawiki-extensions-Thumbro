@@ -3,11 +3,11 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Tests\Unit\Backend;
 
-use File;
 use MediaWiki\Extension\Thumbro\Backend\BackendRequest;
 use MediaWiki\Extension\Thumbro\Options\TransformOptions;
+use MediaWiki\FileRepo\File\File;
+use MediaWiki\Media\TransformationalImageHandler;
 use MediaWikiUnitTestCase;
-use TransformationalImageHandler;
 
 /**
  * @covers \MediaWiki\Extension\Thumbro\Backend\BackendRequest

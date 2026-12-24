@@ -10,7 +10,7 @@ use MediaWiki\Extension\Thumbro\Shell\ShellCommand;
  * load options; a two-step encoder (gif2webp, cwebp) encodes from the output of a prior
  * resize command.
  */
-class EncodeInput {
+readonly class EncodeInput {
 	/**
 	 * @param string|null $srcPath
 	 * @param string|null $physicalSize
@@ -18,10 +18,10 @@ class EncodeInput {
 	 * @param ShellCommand|null $resizeCommand
 	 */
 	private function __construct(
-		public readonly ?string $srcPath,
-		public readonly ?string $physicalSize,
-		public readonly array $loadOptions,
-		public readonly ?ShellCommand $resizeCommand,
+		public ?string $srcPath,
+		public ?string $physicalSize,
+		public array $loadOptions,
+		public ?ShellCommand $resizeCommand,
 	) {
 	}
 

@@ -3,8 +3,8 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Tests\Integration;
 
-use File;
 use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
+use MediaWiki\FileRepo\File\File;
 use MediaWikiIntegrationTestCase;
 
 /**

@@ -6,11 +6,11 @@ namespace MediaWiki\Extension\Thumbro\Backend\Encoder;
 use InvalidArgumentException;
 
 /** Immutable per-file routing inputs: the facts the encode-list `when` guards match against. */
-class FileTraits {
+readonly class FileTraits {
 	public function __construct(
-		public readonly bool $animated,
-		public readonly bool $hasAlpha,
-		public readonly bool $underThreshold,
+		public bool $animated,
+		public bool $hasAlpha,
+		public bool $underThreshold,
 	) {
 	}
 

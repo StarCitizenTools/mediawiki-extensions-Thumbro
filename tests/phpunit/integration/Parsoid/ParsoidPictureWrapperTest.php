@@ -3,59 +3,59 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Tests\Integration\Parsoid;
 
-use File;
-use MediaHandler;
 use MediaWiki\Extension\Thumbro\MediaHandlers\ThumbroPNGHandler;
 use MediaWiki\Extension\Thumbro\Parsoid\ParsoidPictureWrapper;
 use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
+use MediaWiki\FileRepo\File\File;
+use MediaWiki\FileRepo\RepoGroup;
+use MediaWiki\Media\MediaHandler;
+use MediaWiki\Media\SvgHandler;
 use MediaWikiIntegrationTestCase;
-use RepoGroup;
-use SvgHandler;
 use Wikimedia\Parsoid\DOM\Element;
 use Wikimedia\Parsoid\Utils\DOMCompat;
 use Wikimedia\Parsoid\Utils\DOMUtils;
 
 /**
  * The fixtures are in the shape Parsoid emits media at the point ParserOutputPostCacheTransform
- * runs (MW 1.46+): a relative `resource`, and the srcset on the <img>.
+ * runs: a relative `resource`, and the srcset on the <img>.
  *
  * @covers \MediaWiki\Extension\Thumbro\Parsoid\ParsoidPictureWrapper
  * @group Thumbro
  */
 class ParsoidPictureWrapperTest extends MediaWikiIntegrationTestCase {
 
-	private const SRC = '/w/images/thumb/a/a9/PdImg.png/250px-PdImg.png.webp';
-	private const SRCSET = '/w/images/thumb/a/a9/PdImg.png/500px-PdImg.png.webp 2x';
+	private const string SRC = '/w/images/thumb/a/a9/PdImg.png/250px-PdImg.png.webp';
+	private const string SRCSET = '/w/images/thumb/a/a9/PdImg.png/500px-PdImg.png.webp 2x';
 
-	private const IMG = '<img resource="./File:PdImg.png" src="' . self::SRC . '" decoding="async"'
+	private const string IMG = '<img resource="./File:PdImg.png" src="' . self::SRC . '" decoding="async"'
 		. ' loading="lazy" srcset="' . self::SRCSET . '" data-file-width="1000" data-file-height="500"'
 		. ' data-file-type="bitmap" height="125" width="250" class="mw-file-element"/>';
 
-	private const CRAWLER = '<a href="/w/images/a/a9/PdImg.png" class="mw-file-source" tabindex="-1"'
+	private const string CRAWLER = '<a href="/w/images/a/a9/PdImg.png" class="mw-file-source" tabindex="-1"'
 		. ' aria-hidden="true"><!-- Image link for Crawlers --></a>';
 
-	private const THUMB = '<figure typeof="mw:File/Thumb">'
+	private const string THUMB = '<figure typeof="mw:File/Thumb">'
 		. '<a href="./File:PdImg.png" class="mw-file-description">' . self::IMG . '</a>'
 		. self::CRAWLER . '<figcaption>cap</figcaption></figure>';
 
-	private const LINK_PAGE = '<span typeof="mw:File"><a href="./Main_Page" title="Main Page">'
+	private const string LINK_PAGE = '<span typeof="mw:File"><a href="./Main_Page" title="Main Page">'
 		. self::IMG . '</a>' . self::CRAWLER . '</span>';
 
-	private const LINK_NONE = '<span typeof="mw:File"><span>' . self::IMG . '</span>'
+	private const string LINK_NONE = '<span typeof="mw:File"><span>' . self::IMG . '</span>'
 		. self::CRAWLER . '</span>';
 
-	private const GALLERY = '<ul class="gallery mw-gallery-traditional" typeof="mw:Extension/gallery">'
+	private const string GALLERY = '<ul class="gallery mw-gallery-traditional" typeof="mw:Extension/gallery">'
 		. '<li class="gallerybox"><div class="thumb"><span typeof="mw:File">'
 		. '<a href="./File:PdImg.png" class="mw-file-description">' . self::IMG . '</a>'
 		. '</span></div><div class="gallerytext">first</div></li></ul>';
 
-	private const TRANSCLUDED = '<figure typeof="mw:Transclusion mw:File/Thumb" about="#mwt1">'
+	private const string TRANSCLUDED = '<figure typeof="mw:Transclusion mw:File/Thumb" about="#mwt1">'
 		. '<a href="./File:PdImg.png" class="mw-file-description">' . self::IMG . '</a></figure>';
 
 	// [https://example.org [[File:PdImg.png]] text]: core and Parsoid both close the external
 	// link before the image's own link, so the img ends up outside its mw:File container.
 	// The legacy parser still wraps it (toHtml() ran before the split), so this must too.
-	private const SPLIT_FROM_EXTLINK = '<a rel="mw:ExtLink" href="https://example.org/" class="external text">'
+	private const string SPLIT_FROM_EXTLINK = '<a rel="mw:ExtLink" href="https://example.org/" class="external text">'
 		. '<span typeof="mw:File"></span></a><a href="./File:PdImg.png" class="mw-file-description">'
 		. self::IMG . '</a> text';
 
@@ -213,17 +213,6 @@ class ParsoidPictureWrapperTest extends MediaWikiIntegrationTestCase {
 			. '</picture></a></span>';
 
 		$this->assertNull( $this->wrapper( $this->thumbroFile() )->wrap( $html ) );
-	}
-
-	/**
-	 * MW 1.43–1.45 expand `resource` to an absolute URL before ParserOutputPostCacheTransform.
-	 */
-	public function testResolvesResourceExpandedByEarlierOutputStage(): void {
-		$html = str_replace(
-			'resource="./File:PdImg.png"', 'resource="//example.org/wiki/File:PdImg.png"', self::THUMB
-		);
-
-		$this->assertCount( 1, $this->pictures( (string)$this->wrapper( $this->thumbroFile() )->wrap( $html ) ) );
 	}
 
 	public function testSkipsParseAndLookupWithoutMedia(): void {

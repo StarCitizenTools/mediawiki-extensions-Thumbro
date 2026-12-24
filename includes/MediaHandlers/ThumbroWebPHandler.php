@@ -3,8 +3,8 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\MediaHandlers;
 
+use MediaWiki\Media\WebPHandler;
 use MediaWiki\MediaWikiServices;
-use WebPHandler;
 
 class ThumbroWebPHandler extends WebPHandler {
 	use ThumbroHandlerTrait;

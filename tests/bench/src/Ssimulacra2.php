@@ -21,7 +21,7 @@ class Ssimulacra2 {
 	 * candidate and its reference are flattened over THIS SAME colour so the
 	 * comparison stays fair. Alpha-channel fidelity itself is not scored.
 	 */
-	private const SCORE_BACKGROUND = '#808080';
+	private const string SCORE_BACKGROUND = '#808080';
 
 	/** Parse the numeric score from the tool's stdout (a bare float, or "Score: N"). */
 	public static function parseScore( string $stdout ): float {

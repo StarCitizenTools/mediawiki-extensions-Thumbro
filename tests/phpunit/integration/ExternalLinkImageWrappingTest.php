@@ -3,9 +3,9 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Tests\Integration;
 
-use HtmlArmor;
 use MediaWiki\Title\Title;
 use MediaWikiIntegrationTestCase;
+use Wikimedia\HtmlArmor\HtmlArmor;
 
 /**
  * Exercises the real LinkRenderer + registered LinkerMakeExternalLink hook to confirm a

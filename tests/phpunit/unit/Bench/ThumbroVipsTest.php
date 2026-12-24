@@ -15,7 +15,7 @@ class ThumbroVipsTest extends MediaWikiUnitTestCase {
 	 * The image/webp block mirrors production: animated → vips-webp; static → cwebp (q80,m6);
 	 * vips-webp catch-all for a missing cwebp binary.
 	 */
-	private const CONFIG = [
+	private const array CONFIG = [
 		'image/jpeg' => [
 			'resize' => [ 'options' => [] ],
 			'encode' => [ [ 'encoder' => 'vips-webp', 'options' => [ 'strip' => 'true', 'Q' => '80' ] ] ],

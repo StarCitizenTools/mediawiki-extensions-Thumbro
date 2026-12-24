@@ -3,7 +3,6 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\Backend;
 
-use MediaTransformOutput;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\EncodeInput;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\Encoder;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\EncoderRouter;
@@ -11,6 +10,7 @@ use MediaWiki\Extension\Thumbro\Backend\Encoder\FileTraits;
 use MediaWiki\Extension\Thumbro\Backend\Resize\Resizer;
 use MediaWiki\Extension\Thumbro\Image\AlphaDetector;
 use MediaWiki\Extension\Thumbro\Shell\ShellCommandFactory;
+use MediaWiki\Media\MediaTransformOutput;
 
 /**
  * The resize→encode pipeline. Replaces the former BackendDispatcher + LibvipsBackend/LibwebpBackend:
