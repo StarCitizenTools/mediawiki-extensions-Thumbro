@@ -24,7 +24,8 @@ class ShellCommand {
 
 	protected string $input;
 
-	protected bool $removeInput;
+	/** Whether the output is a temp file, which its TempFSFile deletes along with this object */
+	protected bool $tempOutput;
 
 	/**
 	 * @param TempFSFileFactory $tempFactory Factory for intermediate temp files.
@@ -53,11 +54,10 @@ class ShellCommand {
 	public function setIO( $input, $output, $tempOutput = false ): void {
 		if ( $input instanceof ShellCommand ) {
 			$this->input = $input->getOutput();
-			$this->removeInput = true;
 		} else {
 			$this->input = $input;
-			$this->removeInput = false;
 		}
+		$this->tempOutput = $tempOutput;
 		if ( $tempOutput ) {
 			$tmpFile = $this->newTempFile( $output );
 			$tmpFile->bind( $this );
@@ -148,12 +148,9 @@ class ShellCommand {
 		$this->err = $result->getStdout();
 		$retval = $result->getExitCode();
 
-		# Cleanup temp file
-		if ( $retval != 0 && file_exists( $this->output ) ) {
+		# Remove partial output, unless it is a temp file: those are deleted by their TempFSFile
+		if ( $retval != 0 && !$this->tempOutput && file_exists( $this->output ) ) {
 			unlink( $this->output );
-		}
-		if ( $this->removeInput ) {
-			unlink( $this->input );
 		}
 
 		return $retval;
