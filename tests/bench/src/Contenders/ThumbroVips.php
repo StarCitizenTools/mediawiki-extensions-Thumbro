@@ -233,7 +233,7 @@ class ThumbroVips implements Contender {
 	 *
 	 * @param array<string,mixed> $args
 	 */
-	private static function makeOptions( array $args ): string {
+	public static function makeOptions( array $args ): string {
 		if ( $args === [] ) {
 			return '';
 		}
@@ -245,7 +245,7 @@ class ThumbroVips implements Contender {
 	}
 
 	/** True if the source reports more than one page/frame (via vipsheader's n-pages). */
-	private static function isAnimated( string $path ): bool {
+	public static function isAnimated( string $path ): bool {
 		$vipsheader = ToolLocator::path( 'vipsheader' );
 		if ( $vipsheader === null ) {
 			return false;
@@ -259,7 +259,7 @@ class ThumbroVips implements Contender {
 	 *
 	 * @return array<string,array<string,mixed>>
 	 */
-	private static function thumbroOptions(): array {
+	public static function thumbroOptions(): array {
 		static $cache = null;
 		if ( $cache === null ) {
 			$path = __DIR__ . '/../../../../extension.json';

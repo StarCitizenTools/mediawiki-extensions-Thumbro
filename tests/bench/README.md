@@ -22,6 +22,8 @@ bash tests/bench/bin/install-ssimulacra2.sh   # SSIMULACRA2 metric (needs root +
   animated-WebP frames are extracted with `convert -coalesce`).
 - `cwebp` (the `webp` package, libwebp): the static-WebP production encoder (`sweep-cwebp.php`
   and the gate's Thumbro contender shell out to it). `gif2webp` ships in the same package.
+- `libheif-plugin-aomenc` and `libheif-plugin-dav1d` (Debian 13): let libvips write and read AVIF.
+  Without them the `thumbro-avif` contender shows as `UNAVAILABLE`; the rest of the run is unaffected.
 - `time` (GNU time): peak-RSS capture.
 
 ## Run
@@ -34,6 +36,10 @@ php tests/bench/benchmark.php --mime=image/gif --visual      # one MIME + contac
 
 Outputs `results.json`, a printed table, and (with `--visual`) `visual/index.html`.
 Animation runs are slow (metric is per-frame ~0.6 s).
+
+JPEG and static WebP sources have two Thumbro contenders: `thumbro-vips` (the default WebP) and
+`thumbro-avif` (opt-in, see `$wgThumbroFormats`). Each has its own summary line. `bin/sweep-avif.php`
+compares AVIF settings with that WebP.
 
 ## Interpreting scores (read this)
 

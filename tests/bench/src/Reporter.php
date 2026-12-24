@@ -23,7 +23,7 @@ class Reporter {
 		$representative = array_filter( $rows, static fn ( array $r ): bool => !$isStress( $r ) );
 		$stress = array_filter( $rows, $isStress );
 
-		// summary[baseline] = [ win, trade, loss ] — representative tier only.
+		// summary["candidate vs BASELINE"] = [ win, trade, loss ] — representative tier only.
 		$summary = [];
 		if ( $representative !== [] ) {
 			print "\n=== REPRESENTATIVE — go/no-go vs the MediaWiki baseline ===\n";
@@ -107,7 +107,8 @@ class Reporter {
 					Verdict::FAIL => 'loss',
 					Verdict::INCOMPARABLE => 'trade',
 				};
-				$summary[$base][$bucket] = ( $summary[$base][$bucket] ?? 0 ) + 1;
+				$pair = "$name vs " . strtoupper( $base );
+				$summary[$pair][$bucket] = ( $summary[$pair][$bucket] ?? 0 ) + 1;
 			}
 			foreach ( $c['floorVerdicts'] ?? [] as $base => $v ) {
 				printf( "    vs %-3s  %s\n", strtoupper( $base ),
@@ -199,12 +200,12 @@ class Reporter {
 			return;
 		}
 		print "\n";
-		foreach ( $summary as $base => $b ) {
+		foreach ( $summary as $pair => $b ) {
 			$win = $b['win'] ?? 0;
 			$trade = $b['trade'] ?? 0;
 			$loss = $b['loss'] ?? 0;
-			printf( "Summary vs %s: %d win · %d trade-off · %d loss  (%d cases)\n",
-				strtoupper( $base ), $win, $trade, $loss, $win + $trade + $loss );
+			printf( "Summary %s: %d win · %d trade-off · %d loss  (%d cases)\n",
+				$pair, $win, $trade, $loss, $win + $trade + $loss );
 		}
 	}
 }
