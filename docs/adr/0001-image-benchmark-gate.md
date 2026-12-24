@@ -1,13 +1,13 @@
 # 1. Image benchmark gate: prove improvement over default MediaWiki
 
 - Status: Accepted
-- Date: 2026-06-06
+- Date: 2026-06-06 (amended 2026-12-23: AVIF as an opt-in format, see Decision 6)
 
 ## Context
 
 Thumbro exists to be a demonstrable improvement over default MediaWiki thumbnailing:
-**equal-or-better perceptual quality at a smaller file size**, using WebP for its wide
-browser compatibility (AVIF is not used: slower encoding and weaker browser support).
+**equal-or-better perceptual quality at a smaller file size**, using WebP by default
+for its wide browser compatibility and cheap encoding. AVIF is opt-in (Decision 6).
 
 The benchmark gate (`tests/bench/`) is what proves that claim. As built, it did **not**
 faithfully measure "improvement over default MediaWiki" in several ways:
@@ -116,6 +116,26 @@ the tolerance, the baseline roles, and the width rationale.
 Adopt MADR-lite ADRs (`docs/adr/`). `docs/encoding/` (per-MIME living docs) keeps the narrower role
 (per-MIME benchmark option-set results); ADRs capture system/methodology rationale and
 cross-link to it. This ADR is the first.
+
+### 6. AVIF — an opt-in format, measured next to WebP (2026-12-23)
+
+This ADR first ruled AVIF out for slow encoding and weak browser support. Browsers now support it
+widely, so wikis can turn it on with `$wgThumbroFormats`. **WebP stays the default**, because AVIF
+still costs more to encode: 1.5–3 times the CPU time at 250–400px and 3–6 times at 1280px. Next to a
+WebP fallback it also doubles the number of stored thumbnails.
+
+- **Same gate.** `thumbro-avif` is a second candidate, held to the same dominance rule, floor and
+  hard caps as the default. The harness runs both and reports each separately.
+- **Also compared with Thumbro's own WebP.** Beating ImageMagick is not enough to justify the extra
+  cost, so its settings are chosen to be smaller than our WebP at a quality within the noise
+  tolerance. This guides tuning (`bin/sweep-avif.php`); the harness does not enforce it.
+- **Judge encoding cost by CPU time.** The AV1 encoder uses several threads, so the harness's wall
+  time understates the load on a server.
+- **Only where it helps.** JPEG and static WebP sources have an AVIF profile. PNG does not (poor
+  quality on graphics in a quick test, without trying 4:4:4 chroma), and libvips cannot write
+  animated AVIF.
+
+Results are in `docs/encoding/image-jpeg.md` and `docs/encoding/image-webp.md`.
 
 ## Consequences
 

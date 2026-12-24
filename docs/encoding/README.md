@@ -25,6 +25,9 @@ Numbers come from `tests/bench/benchmark.php` against the corpus; the live profi
 | [image/gif](image-gif.md) | `libwebp`/gif2webp `mixed, q=80, m=4` (routed; see file) | WebP (anim / static) | IM only |
 | [image/webp](image-webp.md) | `Q=90, smart_subsample=true, strip` (also the shared fallback) | WebP | none |
 
+JPEG and static WebP also have an opt-in **AVIF** profile (`Q=60, effort=4, strip`), used when
+`$wgThumbroFormats` asks for it. See the *AVIF* section of their files.
+
 Baseline = which MediaWiki default scaler the gate compares against. `image/webp` input has no
 MediaWiki baseline, so it is documented but not dominance-tested; `image/gif` has no GD path
 (ImageMagick only).

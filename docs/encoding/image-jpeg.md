@@ -68,8 +68,48 @@ JPEG is very efficient at small high-quality sizes — but they are still wins, 
 **Performance:** all cells well under the hard caps (peak RSS ≤ ~180 MB, wall time < 0.5 s)
 — the 4K concept-art source drives the peak. Generation cost is paid once and cached.
 
+## AVIF (opt-in)
+
+Used when `$wgThumbroFormats` asks for AVIF, by the `vips-avif` entry of the same `encode` list:
+
+```json
+{ "strip": "true", "Q": "60", "effort": "4" }
+```
+
+| Image · width | ImageMagick | Thumbro WebP | Thumbro AVIF | AVIF vs WebP | Gate |
+| --- | --- | --- | --- | --- | --- |
+| photo · 180px | 7.0 KB / 58.8 | 6.3 KB / 65.8 | **5.6 KB / 67.6** | 11% smaller | ✅ win |
+| photo · 250px | 12.5 KB / 58.2 | 11.1 KB / 64.8 | **9.6 KB / 64.8** | 13% smaller | ✅ win |
+| photo · 400px | 28.3 KB / 67.6 | 24.2 KB / 72.8 | **20.7 KB / 72.5** | 14% smaller | ✅ win |
+| portrait · 180px | 3.9 KB / 93.1 | 2.7 KB / 91.3 | **2.9 KB / 92.0** | 6% larger | ✅ win |
+| portrait · 250px | 6.8 KB / 92.1 | 4.7 KB / 89.8 | **4.7 KB / 91.1** | 1% smaller | ✅ win |
+| portrait · 400px | 15.5 KB / 79.8 | 10.9 KB / 76.9 | **10.8 KB / 78.6** | 1% smaller | ✅ win |
+| concept-art · 180px | 11.2 KB / 68.5 | 6.6 KB / 63.0 | **5.8 KB / 64.5** | 13% smaller | ~ trade-off |
+| concept-art · 250px | 19.3 KB / 82.0 | 10.8 KB / 74.0 | **9.1 KB / 73.8** | 16% smaller | ~ trade-off |
+| concept-art · 400px | 41.7 KB / 81.7 | 22.0 KB / 72.7 | **17.7 KB / 73.5** | 20% smaller | ~ trade-off |
+
+**Tally vs ImageMagick: 6 win · 3 trade-off · 0 loss**, the same cells as WebP. GD never beats it.
+Summed over the nine cells, AVIF is **13% smaller than Thumbro's WebP**, with quality from 0.3 lower
+to 1.8 higher. Measured 2026-12-23 on Debian 13 (libvips 8.16.1, libaom 3.12.1, ImageMagick 7.1.1),
+so the ImageMagick and WebP numbers differ slightly from the table above.
+
+- **Why Q60.** Q65 ranges from 6% smaller than the WebP to 19% larger, so little is left to gain.
+  Q55 is 7–34% smaller but falls up to 4 points below the WebP, past the gate's 3-point tolerance.
+- **Why effort 4.** Effort 6 saves at most 2% more and takes about 1.5 to 2 times as long.
+- **Weakest case: portrait.** WebP is already very compact here, so AVIF ranges from 6% larger to
+  1% smaller.
+- **Accepted trade-offs: concept-art, 3 INCOMPARABLE cells.** 49–58% smaller than ImageMagick and
+  4–8 points lower. The WebP profile has the same trade-off, and at 250px the two look the same, so
+  the reasoning under *Accepted trade-offs* applies.
+- **Accepted cost: CPU time.** Median of 7 runs, resize included: 0.17 s against WebP's 0.07 s for
+  photo at 250px, 0.32 s against 0.10 s at 400px, and 2.0 s against 0.36 s at 1280px. Wall time grows
+  less, as the encoder uses several threads. Memory rises by 5–30 MB. All cells stay well under the
+  hard caps. This cost is why AVIF is not the default.
+
 ## History
 
+- **2026-12-23 — AVIF Q60, effort 4 added as opt-in.** The WebP profile is unchanged and stays the
+  default.
 - **2026-06-07 — cwebp evaluated, vips-webp kept.** Phase 2 swept libwebp `cwebp` for static
   raster; on JPEG cwebp ties vips-webp at matched quality (no win), so JPEG stays vips-webp.
   (cwebp was adopted for WebP input only — see `image-webp.md`.)
@@ -83,4 +123,4 @@ JPEG is very efficient at small high-quality sizes — but they are still wins, 
 ## Reproduce
 
 `php tests/bench/benchmark.php --mime=image/jpeg` (see `tests/bench/README.md`). Parameter
-exploration: `php tests/bench/bin/sweep-jpeg.php`.
+exploration: `php tests/bench/bin/sweep-jpeg.php`, and `sweep-avif.php` for AVIF.
