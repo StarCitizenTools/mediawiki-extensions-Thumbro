@@ -8,12 +8,8 @@ use Psr\Log\LogLevel;
 use TestLogger;
 
 /**
- * Shared plumbing for the vipsheader probe tests: locating the real binaries, and capturing
+ * Shared plumbing for tests that run the real image tools: locating the binaries, and capturing
  * what MediaWiki's shell layer logs while a probe runs.
- *
- * Both detectors opt their probe out of stderr logging (#104), so both need the same
- * "nothing reached the exec channel as an error" assertion — kept here in one shape so the
- * two test classes cannot drift apart on what that means.
  */
 trait VipsHeaderProbeTestTrait {
 

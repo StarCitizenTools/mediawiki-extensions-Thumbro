@@ -31,7 +31,11 @@ PHP checks, PHPUnit and browser tests need a running MediaWiki that serves this 
 
 Ask the user only if none of these can run, or the task needs something a fresh wiki lacks. Don't destroy an environment you didn't create: its database may hold the user's test content.
 
-Whichever you use, it needs what CI's PHP jobs get (`.github/workflows/ci.yml`): load each extension in `extra-extensions`, and require each package in `extra-composer-packages` into MediaWiki with Composer, without loading it.
+Whichever you use, it needs PHP's exif extension and what CI's PHP jobs get (`.github/workflows/ci.yml`): load each extension in `extra-extensions`, and require each package in `extra-composer-packages` into MediaWiki with Composer, without loading it.
+
+mwenv's PHP lacks the exif extension that Thumbro requires, so the first `mwenv start` fails at
+`update.php`. Run `mwenv run --root -- docker-php-ext-install exif`, then `mwenv stop` and
+`mwenv start`.
 
 Note: the `vipsthumbnail` binary (libvips) must be available in the environment for runtime thumbnail generation, but is not required for lint/test/Phan.
 

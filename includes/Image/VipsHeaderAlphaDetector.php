@@ -38,9 +38,9 @@ class VipsHeaderAlphaDetector implements AlphaDetector {
 				. 'treating the image as opaque.' );
 			return false;
 		}
-		// Every image reports a band count, so unlike the orientation probe this should not
-		// fail in practice — but when it does, it is handled here rather than by MediaWiki's
-		// global stderr logging, which would raise it to an ERROR on the exec channel (#104).
+		// Every image reports a band count, so this should not fail in practice — but when it
+		// does, it is handled here rather than by MediaWiki's global stderr logging, which would
+		// raise it to an ERROR on the exec channel (#104).
 		$result = $this->shell->execute(
 			$this->shell->createCommand( 'thumbro-vipsheader' )
 				->params( $vipsheader, '-f', 'bands', 'source' )
@@ -51,7 +51,7 @@ class VipsHeaderAlphaDetector implements AlphaDetector {
 			return false;
 		}
 		// Logged whenever stderr is non-empty rather than only on a non-zero exit, matching the
-		// condition the suppressed ERROR was keyed on. {@see VipsHeaderOrientationDetector}.
+		// condition the suppressed ERROR was keyed on: a probe can warn and still succeed.
 		$stderr = trim( $result->getStderr() );
 		if ( $stderr !== '' ) {
 			wfDebug( "[Extension:Thumbro] vipsheader -f bands exited {$result->getExitCode()}"

@@ -3,25 +3,22 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\MediaHandlers;
 
-use MediaWiki\Extension\Thumbro\Image\OrientationDetector;
 use MediaWiki\Media\PNGHandler;
-use MediaWiki\MediaWikiServices;
 
 class ThumbroPNGHandler extends PNGHandler {
 	use ThumbroHandlerTrait;
 	use ThumbroExifOrientationTrait;
 
 	/**
-	 * Core only reads the PNG eXIf chunk with PHP's exif extension and $wgShowEXIF, so the
-	 * orientation may not be in metadata. Probe libvips instead: it needs neither, and as the
-	 * engine that will auto-rotate, its answer matches the rendered output.
-	 * Runs only at upload/refreshImageMetadata (cached in img_metadata), never on the render path.
+	 * PNGHandler puts the fields of the eXIf chunk under 'metadata'.
+	 *
+	 * libvips, which rotates the pixels, looks for EXIF in other places than core:
+	 *  - It ignores an eXIf chunk after the image data, where core still reads it.
+	 *  - From 8.19, it also reads "Raw profile type exif" and "Raw profile type APP1" text.
 	 *
 	 * @inheritDoc
 	 */
-	protected function thumbroSourceOrientation( array $info, string $filename ): int {
-		/** @var OrientationDetector $detector */
-		$detector = MediaWikiServices::getInstance()->getService( 'Thumbro.OrientationDetector' );
-		return $detector->getOrientation( $filename );
+	protected function thumbroSourceOrientation( array $info ): int {
+		return (int)( $info['metadata']['metadata']['Orientation'] ?? 1 );
 	}
 }
