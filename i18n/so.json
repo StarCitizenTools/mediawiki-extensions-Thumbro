@@ -10,6 +10,7 @@
 	"thumbro-invalid-width": "Ballaca sawirka yar waa inuu ka weynaadaa eber, kana weynaan karin ballaca faylka.",
 	"thumbro-invalid-sharpen": "Qaddarka fiiqista waa inuu ahaadaa tiro ka weyn eber kana yar shan.",
 	"thumbro-thumb-error": "libvips ma awoodin inuu sameeyo sawir yar isagoo adeegsanaya xuduudaha la bixiyay.",
+	"thumbro-rotate-animated": "Sawirrada dhaqdhaqaaqa leh lama rogi karo.",
 	"thumbro-thumb-notscaled": "libvips ma uusan cabbir beddelin sawirka yar.",
 	"thumbro-thumb-current-is-thumbro": "Sawirka yar ee hadda ee faylkan sidoo kale waxaa sameeyay Thumbro, sidaas darteed labada sawir ee yaryar waa isku mid. Si aad ula barbar dhigto sawirka yar ee caadiga ah ee MediaWiki, dami Thumbro adigoo adeegsanaya <code>$wgThumbroEnabled = false</code>. Boggan wuu sii shaqaynayaa inta Thumbro uu dansan yahay.",
 	"thumbro-form-legend": "Halbeegga",
