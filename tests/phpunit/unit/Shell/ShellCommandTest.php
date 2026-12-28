@@ -28,4 +28,11 @@ class ShellCommandTest extends MediaWikiUnitTestCase {
 			$cmd->toArgv()
 		);
 	}
+
+	public function testArgvIsPassedAsItIs(): void {
+		$this->assertSame(
+			[ '/usr/bin/vips', 'rot', 'source', 'out.png[k=v]', 'd90' ],
+			ShellCommand::argv( '/usr/bin/vips', 'rot', 'source', 'out.png[k=v]', 'd90' )->toArgv()
+		);
+	}
 }

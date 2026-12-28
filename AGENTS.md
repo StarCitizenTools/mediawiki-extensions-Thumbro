@@ -121,6 +121,8 @@ pluggable **`Encoder`** writes the thumbnail. The `EncodePipeline` coordinator w
   under threshold → `gif2webp`; opaque animated under threshold → `vips-webp` (animated WebP, all
   frames); static or over-threshold → `vips-webp` (first frame). A missing gif2webp binary drops
   that entry, so the transparent case falls through to `vips-webp`.
+- **Rotation** (`action=imagerotate`) replaces the original file, so it is not a thumbnail
+  transform and has no benchmark. See `Image/Rotator` and each handler's `getRotationSaveOptions()`.
 
 ### Image HTML under both parsers
 

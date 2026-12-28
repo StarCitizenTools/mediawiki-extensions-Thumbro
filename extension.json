@@ -110,6 +110,7 @@
 		"ThumbroLibraries": {
 			"value": {
 				"libvips": {
+					"vips": "/usr/bin/vips",
 					"vipsthumbnail": "/usr/bin/vipsthumbnail"
 				},
 				"libwebp": {

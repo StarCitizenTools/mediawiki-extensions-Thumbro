@@ -20,15 +20,16 @@ Thumbor at home:
 
 ## Requirements
 - [MediaWiki](https://www.mediawiki.org) 1.47.0 or later
-- [libvips](https://www.libvips.org/install.html) 8.14 or later, for the `vipsthumbnail` command. It must be built with cgif (Debian's package is), or thumbnails of transparent animated GIFs may fail.
+- [libvips](https://www.libvips.org/install.html) 8.14 or later, for the `vipsthumbnail` and `vips` commands. It must be built with cgif (Debian's package is), or thumbnails of transparent animated GIFs may fail.
 - PHP's [exif](https://www.php.net/manual/en/book.exif.php) extension, to tell which images are rotated. Debian's PHP packages include it. In the official PHP Docker images, run `docker-php-ext-install exif`.
 - Recommended: [libwebp](https://developers.google.com/speed/webp/docs/using), for `cwebp` and `gif2webp`. They make smaller thumbnails of static WebP files and transparent animated GIFs. Without them, Thumbro uses libvips.
+- Recommended: jpegtran, from [libjpeg-turbo](https://libjpeg-turbo.org), to rotate JPEG files without loss through [`action=imagerotate`](https://www.mediawiki.org/wiki/API:Imagerotate)
 - Optional: [Imagick](https://github.com/Imagick/imagick), for the statistics on [Special:ThumbroTest](#comparing-thumbnails)
 
 ## Installation
 1. Install the image libraries. On Debian-based systems:
 ```console
-apt-get install libvips-tools webp
+apt-get install libvips-tools webp libjpeg-turbo-progs
 ```
 2. [Download](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/archive/main.zip) the extension and place the files in a directory called `Thumbro` in your `extensions/` folder.
 3. Add the following to the bottom of your `LocalSettings.php`, **after all other extensions**:
@@ -58,7 +59,7 @@ Thumbro supports [Shellbox](https://www.mediawiki.org/wiki/Shellbox), under the 
 ```php
 $wgShellboxUrls['thumbro'] = 'http://shellbox.internal/shellbox';
 ```
-The paths in `$wgThumbroLibraries` then refer to the Shellbox server. Set a tool it does not have to `''`.
+The paths in `$wgThumbroLibraries` and `$wgJpegTran` then refer to the Shellbox server. Set a tool it does not have to `''`.
 
 > ⚠️ If your wiki already sets `$wgShellboxUrls['default']`, Thumbro uses that server. Install the tools there, or opt out with `$wgShellboxUrls['thumbro'] = false;`.
 
