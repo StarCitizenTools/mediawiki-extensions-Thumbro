@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.1](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/compare/v3.0.0...v3.0.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* make action=imagerotate work for files Thumbro handles ([#142](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/issues/142)) ([1776f49](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/commit/1776f49c46288fc1cb1e973c0fd1535628f9a829)), refs [#141](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/issues/141)
+
 ## [3.0.0](https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/compare/v2.2.1...v3.0.0) (2026-12-24)
 
 
