@@ -3,6 +3,7 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\MediaHandlers;
 
+use MediaWiki\FileRepo\File\File;
 use MediaWiki\Media\PNGHandler;
 
 class ThumbroPNGHandler extends PNGHandler {
@@ -20,5 +21,21 @@ class ThumbroPNGHandler extends PNGHandler {
 	 */
 	protected function thumbroSourceOrientation( array $info ): int {
 		return (int)( $info['metadata']['metadata']['Orientation'] ?? 1 );
+	}
+
+	/**
+	 * A palette image stays one, at its bit depth. libvips reads it as RGB, but finds the same
+	 * colours again when it makes the palette, so nothing is lost.
+	 *
+	 * @inheritDoc
+	 */
+	protected function getRotationSaveOptions( File $file ): array {
+		$metadata = $file->getMetadataArray();
+		if ( ( $metadata['colorType'] ?? '' ) !== 'index-coloured' ) {
+			return [];
+		}
+		$bitDepth = (int)( $metadata['bitDepth'] ?? 0 );
+		$bitDepth = in_array( $bitDepth, [ 1, 2, 4 ], true ) ? $bitDepth : 8;
+		return [ 'palette' => 'true', 'bitdepth' => (string)$bitDepth ];
 	}
 }

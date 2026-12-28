@@ -4,9 +4,12 @@ declare( strict_types=1 );
 namespace MediaWiki\Extension\Thumbro\MediaHandlers;
 
 use MediaWiki\Extension\Thumbro\Backend\Encoder\OutputFormat;
+use MediaWiki\Extension\Thumbro\Image\Rotator;
 use MediaWiki\Extension\Thumbro\Options\AlternateFormats;
 use MediaWiki\Extension\Thumbro\Options\OutputFormatResolver;
 use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
+use MediaWiki\FileRepo\File\File;
+use MediaWiki\Media\MediaTransformError;
 use MediaWiki\Media\TransformParameterError;
 use MediaWiki\MediaWikiServices;
 
@@ -37,6 +40,48 @@ trait ThumbroHandlerTrait {
 	 */
 	public function canRotate() {
 		return true;
+	}
+
+	/**
+	 * Rotate the file for action=imagerotate, which uploads the result as the file's new version.
+	 *
+	 * canRotate() lets the API offer to rotate these files. Core's BitmapHandler::rotate() only knows
+	 * ImageMagick, and fails with "libvips rotation not implemented". JpegHandler::rotate() tries
+	 * jpegtran first, but runs it outside Shellbox, turns EXIF-oriented files the wrong way, drops
+	 * their EXIF data and leaves the edge blocks it cannot rotate unrotated. Rotator replaces both.
+	 *
+	 * @see https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro/issues/141
+	 * @inheritDoc
+	 */
+	public function rotate( $file, $params ) {
+		// libvips would rotate the frames as one tall image, or keep only the first.
+		// @phan-suppress-next-line PhanUndeclaredMethod isAnimatedImage from @require-extends parent
+		if ( $this->isAnimatedImage( $file ) ) {
+			return new MediaTransformError( 'thumbro-rotate-animated', 0, 0 );
+		}
+		/** @var Rotator $rotator */
+		$rotator = MediaWikiServices::getInstance()->getService( 'Thumbro.Rotator' );
+		$error = $rotator->rotate(
+			$params['srcPath'],
+			$params['dstPath'],
+			(int)$params['rotation'],
+			$this->getRotationSaveOptions( $file )
+		);
+		if ( $error === null ) {
+			return false;
+		}
+		wfDebug( "[Extension:Thumbro] Could not rotate {$params['srcPath']}: $error" );
+		return new MediaTransformError( 'thumbnail_error', 0, 0, $error );
+	}
+
+	/**
+	 * libvips save options for a rotated copy of the file. Its defaults suit thumbnails, not a
+	 * file that replaces the original.
+	 *
+	 * @return array<string,string>
+	 */
+	protected function getRotationSaveOptions( File $file ): array {
+		return [];
 	}
 
 	/**

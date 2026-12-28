@@ -12,10 +12,10 @@ readonly class ShellCommand {
 
 	/**
 	 * @param string $command Binary to run.
-	 * @param array<string,string> $args Flags for the command.
+	 * @param array<string|int,string> $args Flags for the command, or its arguments for 'argv'.
 	 * @param string $input
 	 * @param string $output
-	 * @param string $style Argument flattening style: 'vips' or 'libwebp'.
+	 * @param string $style Argument flattening style: 'vips', 'libwebp' or 'argv'.
 	 */
 	public function __construct(
 		private string $command,
@@ -26,8 +26,19 @@ readonly class ShellCommand {
 	) {
 	}
 
+	/**
+	 * A command whose arguments fit neither style, such as `vips rot <input> <output> d90`. They
+	 * are passed as they are, and name its input and output themselves.
+	 */
+	public static function argv( string $command, string ...$args ): self {
+		return new self( $command, $args, '', '', 'argv' );
+	}
+
 	/** @return string[] The command and its arguments, unescaped. */
 	public function toArgv(): array {
+		if ( $this->style === 'argv' ) {
+			return [ $this->command, ...$this->args ];
+		}
 		if ( $this->style === 'libwebp' ) {
 			// libwebp style (gif2webp, cwebp): <command> <flags...> <input> -o <output>
 			return [ $this->command, ...$this->makeArguments(), $this->input, '-o', $this->output ];

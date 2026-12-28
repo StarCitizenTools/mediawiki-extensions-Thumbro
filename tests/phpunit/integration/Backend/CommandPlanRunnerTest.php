@@ -10,6 +10,7 @@ use MediaWiki\Extension\Thumbro\Image\ExifCommentWriter;
 use MediaWiki\Extension\Thumbro\Options\TransformOptions;
 use MediaWiki\Extension\Thumbro\Shell\BoxedShell;
 use MediaWiki\Extension\Thumbro\Shell\ShellCommand;
+use MediaWiki\Extension\Thumbro\Tests\StubToolTestTrait;
 use MediaWiki\Extension\Thumbro\ThumbroThumbnailImage;
 use MediaWiki\FileRepo\File\File;
 use MediaWiki\Media\MediaTransformError;
@@ -25,6 +26,7 @@ use Shellbox\Command\OutputFileToFile;
  * @group Thumbro
  */
 class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
+	use StubToolTestTrait;
 
 	private function request(
 		TransformationalImageHandler $handler,
@@ -71,14 +73,6 @@ class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
 		return $result;
 	}
 
-	/** An executable that stands in for an image tool. */
-	private function stubTool( string $body ): string {
-		$path = $this->getNewTempFile();
-		file_put_contents( $path, "#!/bin/sh\n$body" );
-		chmod( $path, 0755 );
-		return $path;
-	}
-
 	public function testEmptyPlanReturnsTrueAndLeavesMtoUntouched(): void {
 		$runner = new CommandPlanRunner(
 			$this->createMock( BoxedShell::class ),
@@ -113,7 +107,7 @@ class CommandPlanRunnerTest extends MediaWikiIntegrationTestCase {
 
 	public static function provideFailures(): iterable {
 		yield 'command fails' => [ [ 1, 'boom' ], "boom\nError code: 1" ];
-		yield 'command succeeds without a thumbnail' => [ [ 0 ], 'No thumbnail was produced' ];
+		yield 'command succeeds without a thumbnail' => [ [ 0 ], 'No file was produced' ];
 		yield 'command cannot be run' => [ null, 'could not be run' ];
 	}
 

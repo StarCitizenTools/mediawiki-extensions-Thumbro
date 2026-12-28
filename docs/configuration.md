@@ -19,10 +19,15 @@ $wgThumbroFormats = [ 'default' => [ 'webp' ] ];
 ## `$wgThumbroLibraries`
 The paths of the tools Thumbro runs, keyed by the library they belong to.
 
+libvips' `vips` command rotates files for [`action=imagerotate`](https://www.mediawiki.org/wiki/API:Imagerotate). If your `libvips` entry has no `vips`, Thumbro looks for it next to `vipsthumbnail`.
+
 Default:
 ```php
 $wgThumbroLibraries = [
-	'libvips' => [ 'vipsthumbnail' => '/usr/bin/vipsthumbnail' ],
+	'libvips' => [
+		'vips' => '/usr/bin/vips',
+		'vipsthumbnail' => '/usr/bin/vipsthumbnail',
+	],
 	'libwebp' => [
 		'gif2webp' => '/usr/bin/gif2webp',
 		'cwebp' => '/usr/bin/cwebp',

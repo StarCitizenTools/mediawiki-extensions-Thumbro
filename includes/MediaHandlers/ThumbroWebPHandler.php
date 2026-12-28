@@ -3,6 +3,7 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\Thumbro\MediaHandlers;
 
+use MediaWiki\FileRepo\File\File;
 use MediaWiki\Media\WebPHandler;
 use MediaWiki\MediaWikiServices;
 
@@ -53,5 +54,18 @@ class ThumbroWebPHandler extends WebPHandler {
 	 */
 	public function mustRender( $file ) {
 		return $this->getRotation( $file ) != 0;
+	}
+
+	/**
+	 * A lossless WebP stays lossless. A lossy one is saved at a quality high enough for a file
+	 * that replaces the original.
+	 *
+	 * @inheritDoc
+	 */
+	protected function getRotationSaveOptions( File $file ): array {
+		if ( ( $file->getMetadataArray()['compression'] ?? '' ) === 'lossy' ) {
+			return [ 'Q' => '95', 'smart_subsample' => 'true' ];
+		}
+		return [ 'lossless' => 'true' ];
 	}
 }

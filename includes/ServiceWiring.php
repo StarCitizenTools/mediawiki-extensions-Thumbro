@@ -13,6 +13,7 @@ use MediaWiki\Extension\Thumbro\Backend\Encoder\VipsAvifSupport;
 use MediaWiki\Extension\Thumbro\Backend\Encoder\VipsWebpEncoder;
 use MediaWiki\Extension\Thumbro\Backend\Resize\VipsResizer;
 use MediaWiki\Extension\Thumbro\Image\ExifCommentWriter;
+use MediaWiki\Extension\Thumbro\Image\Rotator;
 use MediaWiki\Extension\Thumbro\Image\VipsHeaderAlphaDetector;
 use MediaWiki\Extension\Thumbro\Linker\AlternateSources;
 use MediaWiki\Extension\Thumbro\Options\AlternateFormats;
@@ -25,6 +26,7 @@ use MediaWiki\Extension\Thumbro\Version\ImageMagickVersionProvider;
 use MediaWiki\Extension\Thumbro\Version\LibvipsVersionProvider;
 use MediaWiki\Extension\Thumbro\Version\LibwebpVersionProvider;
 use MediaWiki\Logger\LoggerFactory;
+use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
 
 /**
@@ -83,6 +85,18 @@ return [
 				$services->getObjectCacheFactory()->getInstance( CACHE_ANYTHING )
 			) ),
 		];
+	},
+
+	'Thumbro.Rotator' => static function ( MediaWikiServices $services ): Rotator {
+		$libraries = $services->getConfigFactory()->makeConfig( 'thumbro' )->get( 'ThumbroLibraries' );
+		$vipsthumbnail = $libraries['libvips']['vipsthumbnail'] ?? '';
+		return new Rotator(
+			// A libvips entry written before vips was added: look next to vipsthumbnail.
+			$libraries['libvips']['vips'] ?? ( $vipsthumbnail === '' ? '' : dirname( $vipsthumbnail ) . '/vips' ),
+			(string)$services->getMainConfig()->get( MainConfigNames::JpegTran ),
+			$services->get( 'Thumbro.BoxedShell' ),
+			$services->get( 'Thumbro.CommandPlanRunner' )
+		);
 	},
 
 	'Thumbro.VipsResizer' => static function ( MediaWikiServices $services ): VipsResizer {
